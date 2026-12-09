@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Phase A static validation of the Campertron Unraid Community Applications template repository.
+"""Static validation of the Campertron Unraid Community Applications template repository: Phase A's checks and Phase
+B's findings.
 
 It checks the repository's files, the template's and the profile's fields and safety boundaries, the icons' identity,
-and the facts the README, the LICENSE and the other documents state. It reads files only: standard library only, no
-network, no Docker, no Unraid and no Community Applications portal. Run from anywhere:
+and the facts the README, the LICENSE and the other documents state, among them Phase B's folder-ownership condition,
+the Cache folder's use, the secrets' precedence and the PostArgs caveat. It reads files only: standard library only,
+no network, no Docker, no Unraid and no Community Applications portal. Run from anywhere:
     python3 -I tools/validate.py [--root PATH]
 Exit 0 when every check passes, 1 otherwise; each line names its check.
 """
@@ -49,7 +51,7 @@ TEMPLATE_FIELDS = {
     "WebUI": "http://[IP]:[PORT:8790]/",
     "TemplateURL": RAW + "templates/campertron.xml",
     "Icon": RAW + "images/campertron.png",
-    "ExtraParams": "--user 99:100",  # provisional until Phase B's runtime tests
+    "ExtraParams": "--user 99:100",  # Phase B: suitable with the folder-ownership condition the documents state
     "PostArgs": "--web",
 }
 TEMPLATE_ELEMENTS = set(TEMPLATE_FIELDS) | {"Overview", "Config"}
@@ -62,6 +64,23 @@ CONFIG = {
                      "Type": "Path"},
 }
 CONFIG_COMMON = {"Display": "always", "Required": "true", "Mask": "false"}
+DESCRIPTION_LIMIT = 300  # characters: room for Phase B's ownership sentence without overloading the installation form
+OWNERSHIP = {  # Phase B: --user 99:100 needs the folder and what it already holds writable by UID 99 and GID 100
+    "UID 99": r"\bUID 99\b",
+    "GID 100": r"\bGID 100\b",
+    "writability": r"\bwritable\b",
+    "the existing contents": r"\bexisting contents\b",
+}
+CACHE_USE = {  # Phase B: every search and Monitoring write the cache, not only a refresh
+    "config.cache-searches-monitoring": ("searches and Monitoring depend on it", r"\b[Ss]earches and Monitoring\b"),
+    "config.cache-refresh": ("a refresh uses it", r"\brefresh\b"),
+    "config.cache-space": ("the approximate free space a refresh needs", r"\b(approximately|about) 1\.15 GB\b"),
+}
+CACHE_ONLY_REFRESH = re.compile(  # the Phase A wording that called /cache only a refresh's temporary data
+    r"\btemporary refresh data\b|\ba refresh's temporary data\b"
+    r"|(?<!not )\bonly (for|by|during|used by) (a |the )?(campground-data )?refresh", re.I)
+DESCRIPTION_FORBIDDEN = re.compile(  # no shell command or internal test identifier on the installation form
+    r"\b(chown|chmod|sudo|mkdir|setfacl|docker)\b|\bPhase [A-G]\b|\b(UA|NC|RL|E|N|X)\d+\b|§")
 OVERVIEW_FACTS = {
     "what it does": r"watches Recreation\.gov for campsites",
     "its notifications": r"email or ntfy",
@@ -72,10 +91,15 @@ OVERVIEW_FACTS = {
     "no forwarding": r"Never forward its port",
     "the Settings folder": r"Settings folder",
     "the Cache folder": r"Cache folder",
+    "the Cache folder's use by searches and Monitoring": r"Searches and Monitoring write [^.]*Cache folder",
+    "the container's user": r"runs as UID 99 and GID 100",
+    "the ownership condition": r"existing contents must be writable",
+    "an ownership correction": r"ownership corrected",
     "Beam's extra port": r"Beam needs an additional port",
     "the non-affiliation": r"not affiliated with or endorsed by Recreation\.gov",
 }
-OVERVIEW_FORBIDDEN = r"\bHTTPS\b|internet|automatic|\btested\b|\bapproved\b|\blisted\b|\bofficial\b|\bsecure\b"
+OVERVIEW_FORBIDDEN = (r"\bHTTPS\b|internet|automatic|\btested\b|\bapproved\b|\blisted\b|\bofficial\b|\bsecure\b"
+                      r"|\bchown\b|\bchmod\b|\bPhase [A-G]\b")
 PROFILE = {"Icon": RAW + "icon.svg", "WebPage": f"https://github.com/{REPO}"}
 PROFILE_ELEMENTS = {"Profile", "Icon", "WebPage"}
 
@@ -86,10 +110,10 @@ README_FACTS = {
     "the support link": re.escape(CAMPERTRON + "/issues"),
     "not submitted": r"not (yet )?(been )?submitted to Community Applications",
     "not listed": r"\bnot listed\b",
-    "runtime testing pending": r"[Rr]untime testing is still pending",
+    "Phase B's local runtime testing": r"\bPhase B\b[^\n]*\blocal Docker host\b[^\n]*\bnot on Unraid\b",
     "Unraid testing pending": r"[Tt]esting on an Unraid server is still pending",
+    "FUSE not tested": r"\bFUSE\b[^\n]*\bnot tested\b",
     "Validate and Scan not run": r"Validate and Scan have not been run",
-    "the provisional user": r"--user 99:100`? stays provisional",
     "the moving latest tag": r"moving `latest` tag",
     "two separate mechanisms": r"two separate mechanisms",
     "the digest comparison": r"compares the installed image's digest with `latest`",
@@ -102,14 +126,27 @@ README_FACTS = {
     "secrets omitted": r"Secrets are intentionally omitted",
     "how to report": r"Report a problem with this template",
 }
+README_SECRETS = {  # Phase B's secret precedence, as the README states it
+    "a configured file read first": r"(password or token file|smtpPasswordFile|tokenFile)[^\n]*\bis read before\b",
+    "an empty variable not shadowing a file": r"\bempty variable (does not|doesn't|never) shadow",
+    "the email fallback an empty variable stops":
+        r"\bempty `?CAMPERTRON_EMAIL_PASSWORD`?[^.]*\b(prevents|stops|blocks)\b[^.]*\bfallback\b[^.]*smtpPassword",
+    "the ntfy no-token state an empty variable replaces":
+        r"\bempty `?CAMPERTRON_NTFY_TOKEN`?[^.]*\breplaces\b[^.]*\b(without a token|no-token)",
+    "the refused test and Monitoring's start":
+        r"\btest\b[^.]*\brefused\b[^.]*\bMonitoring (does not|doesn't|cannot|can't) start",
+    "the reason for no secret variable": r"\breason\b[^.]*\btemplate defines no (secret|password or token) variable",
+}
+CHOWN = "chown -R 99:100 " + APPDATA.rstrip("/")  # the one ownership correction the README may give
 NEGATION = re.compile(r"\b(not|no|never|without|pending|until|unless|yet|only|cannot|before)\b|n't\b", re.I)
 CLAIMS = {
     "a listing, submission or approval": re.compile(
         r"\b(is|are|now|been|was|were|got)\s+(listed|submitted|approved|accepted)\b"
         r"|\b(listed|available) (in|on|from) Community Applications\b|\binstall (it )?from (the )?Apps\b", re.I),
-    "runtime, Unraid, Validate or Scan success": re.compile(
-        r"(?=.*\b(runtime|Unraid|Validate|Scan|99:100|container)\b)"
-        r".*\b(passed|passes|succeeded|verified|proven|works|tested|compatible)\b", re.I),
+    # Phase B's local runtime result may be stated; success on Unraid, in the portal or on FUSE may not
+    "Unraid, portal, Validate, Scan or FUSE success": re.compile(
+        r"(?=.*\b(Unraid|Validate|Scan|FUSE|portal|Community Applications)\b)"
+        r".*\b(passed|passes|succeeded|verified|proven|works|worked|tested|compatible)\b", re.I),
     "installed templates that update themselves": re.compile(
         r"\b(existing|installed)\b[^.]*\b(update|refresh|change|follow)\w*\b[^.]*"
         r"\b(automatic\w*|by itself|themselves|on (its|their) own)"
@@ -120,6 +157,31 @@ CLAIMS = {
         r"\b(also )?(appl(y|ies)|brings?|picks? up|installs?)\b[^.]*\b(new|changed|latest|updated) "
         r"(template|defaults?)", re.I),
 }
+# The checks Phase B added judge a match by the negation in it or just before it, not anywhere in its sentence
+LOCAL_NEGATION = re.compile(r"\b(not|no|never|neither|nor|without|cannot|avoid|pending|yet|until)\b|n't\b", re.I)
+PROSE_NEGATION = re.compile(r"\b(not|no|never|neither|nor|without|cannot|avoid)\b|n't\b", re.I)
+LATER_CLAIMS = {  # each its own named check
+    "docs.no-phase-c-claim": ("Phase C or a later gate passed", re.compile(
+        r"\bPhase [C-G]\b[^.]*\b(passed|passes|succeeded|complete|completed|done|verified|proven|finished)\b"
+        r"|\b(passed|completed|finished|succeeded)\b[^.]*\bPhase [C-G]\b", re.I)),
+    "docs.no-fuse-claim": ("FUSE tested or working", re.compile(
+        r"\bFUSE\b[^.]*\b(passed|tested|works|worked|verified|proven|compatible|supported|safe|confirmed)\b"
+        r"|\b(tested|verified|proven|works|worked)\b[^.]*\bFUSE\b", re.I)),
+    "docs.no-fresh-ownership-claim": ("a new installation's folder ownership proven", re.compile(
+        r"\b(fresh|new)\b[^.]*\b(installations?|install|folders?)\b[^.]*"
+        r"\b(proven|verified|confirmed|tested|guaranteed|known to)\b"
+        r"|\bUnraid (creates|gives|sets)\b[^.]*\b(99:100|UID 99|nobody)\b", re.I)),
+    "docs.chown-not-universal": ("every new installation needing the ownership correction", re.compile(
+        r"\b(every|each|all|any)\b[^.]*\b(fresh|new)\b[^.]*\binstall\w*\b[^.]*\b(needs?|requires?|must)\b"
+        r"|\b(needs?|requires?)\b[^.]*\bchown\b[^.]*\b(every|each|all|any)\b[^.]*\b(fresh|new)\b"
+        r"|\balways\b[^.]*\bchown\b|\bchown\b[^.]*\b(first|before) (the|its|every) (first )?start", re.I)),
+}
+EMPTY_SHADOW = re.compile(  # the wrong precedence: an empty variable over a configured file
+    r"\bempty\b[^.]*?\b(shadow|override|take precedence over|win over)s?\b", re.I)
+WORLD_WRITABLE = re.compile(r"\bchmod\b[^\n`]*(\b0?777\b|\ba\+rwX?\b|\bo\+w\b|\bugo\+rwX?\b|\b0?666\b)", re.I)
+WORLD_WRITABLE_PROSE = re.compile(r"\bworld-writable\b|\bwritable (by|for) (everyone|every user|all users)\b", re.I)
+ROOT_HARD = re.compile(r"--privileged|--user[ =](0|root)\b|\bPrivileged\b[^.\n]*\b(true|on|yes)\b|\b0:0\b")
+ROOT_PROSE = re.compile(r"\bas root\b|\broot user\b|\bprivileged\b|\bsudo\b", re.I)
 PLACEHOLDERS = re.compile(
     r"YOUR_[A-Z_]+|\[year\]|\[fullname\]|container_name|example-app|example-plugin|Community Apps starter icon"
     r"|Replace this placeholder|Describe what users will find|Explain what this|URL to any (photos|video)", re.I)
@@ -229,6 +291,12 @@ def check_inventory(report, root):
     return found
 
 
+def claimed(pattern, text):
+    """The matches of pattern in text with no negation in them or in the 25 characters before them."""
+    return [m.group(0) for m in pattern.finditer(text)
+            if not LOCAL_NEGATION.search(text[max(0, m.start() - 25):m.end()])]
+
+
 def check_text(report, root, found):
     texts = {}
     for name in sorted(found):
@@ -320,15 +388,28 @@ def check_config(report, template, raw):
         report.check("config.attributes", attributes == CONFIG_ATTRIBUTES,
                      f"{config.get('Name')!r} has attributes {sorted(attributes)}")
         description = config.get("Description", "")
-        report.check("config.descriptions", 20 <= len(description) <= 200
+        report.check("config.descriptions", 20 <= len(description) <= DESCRIPTION_LIMIT
                      and not re.search(r"[<>\[\]*#`]|https?://", description),
-                     f"{config.get('Name')!r} needs a plain description without HTML-like text")
+                     f"{config.get('Name')!r} needs a plain description of 20 to {DESCRIPTION_LIMIT} characters "
+                     "without HTML-like text")
+        hit = DESCRIPTION_FORBIDDEN.search(description)
+        report.check("config.descriptions", not hit,
+                     f"{config.get('Name')!r}'s description has a shell command or an internal identifier: "
+                     f"{hit.group(0) if hit else ''!r}")
         report.check("config.values", (config.text or "").strip() == config.get("Default"),
                      f"{config.get('Name')!r}'s value is not its Default")
     for check, expected in CONFIG.items():
         wanted = dict(expected, **CONFIG_COMMON)
         matches = [c for c in configs if all(c.get(k) == v for k, v in wanted.items())]
         report.check(check, len(matches) == 1, f"no single Config entry is exactly {wanted}")
+    descriptions = {c.get("Target"): c.get("Description", "") for c in configs}
+    for check, target in (("config.settings-ownership", "/config"), ("config.cache-ownership", "/cache")):
+        text = descriptions.get(target, "")
+        missing = [label for label, pattern in OWNERSHIP.items() if not re.search(pattern, text)]
+        report.check(check, not missing, f"the {target} description does not state: {', '.join(missing)}")
+    for check, (label, pattern) in CACHE_USE.items():
+        report.check(check, re.search(pattern, descriptions.get("/cache", "")),
+                     f"the /cache description does not state {label}")
     ports = [c for c in configs if c.get("Type") == "Port"]
     report.check("config.ports", len(ports) == 1 and ports[0].get("Target") == "8790" and ports[0].get("Mode") == "tcp",
                  "expected exactly one port mapping: TCP 8790")
@@ -456,14 +537,71 @@ def check_documents(report, texts):
     report.check("readme.facts", not missing, f"the README does not say: {', '.join(missing)}")
     report.check("readme.official", not re.search(r"\bofficial\b", readme, re.I),
                  "the README calls this repository official")
-    for name in ("README.md", "CLAUDE.md", "ca_profile.xml", "templates/campertron.xml"):
+    documents = ("README.md", "CLAUDE.md", "ca_profile.xml", "templates/campertron.xml")
+    for name in documents:
         for sentence in sentences(texts.get(name, "")):
             if NEGATION.search(sentence):
                 continue
             for label, pattern in CLAIMS.items():
                 report.check("docs.claims", not pattern.search(sentence), f"{name} claims {label}: {sentence!r}")
+    for name in documents:
+        text = texts.get(name, "")
+        for check, (label, pattern) in LATER_CLAIMS.items():
+            wrong = [c for s in sentences(text) for c in claimed(pattern, s)]
+            report.check(check, not wrong, f"{name} claims {label}: {wrong[:1]}")
+        wrong = [c for s in sentences(text) for c in claimed(EMPTY_SHADOW, s)]
+        report.check("docs.no-empty-shadow", not wrong,
+                     f"{name} says an empty variable shadows a configured secret file: {wrong[:1]}")
+        hit = CACHE_ONLY_REFRESH.search(texts.get(name, ""))
+        report.check("docs.cache-not-only-refresh", not hit,
+                     f"{name} describes the Cache folder as only a refresh's data: {hit.group(0) if hit else ''!r}")
+    check_readme_phase_b(report, readme)
     report.check("license.text", texts.get("LICENSE") == LICENSE_TEXT,
                  "LICENSE is not the complete MIT license for 2026 Shaun Hathaway")
+
+
+def check_readme_phase_b(report, readme):
+    """Phase B's findings as the README states them: the ownership condition, its safe correction, the Cache folder's
+    use, the secrets' precedence and the PostArgs caveat."""
+    lines, plain = readme.splitlines(), [s for s in sentences(readme) if not PROSE_NEGATION.search(s)]
+    report.check("readme.ownership-identity",
+                 re.search(r"`--user 99:100`", readme) and re.search(r"runs as UID 99 and GID 100", readme),
+                 "the README does not say the container runs as UID 99 and GID 100 (--user 99:100)")
+    condition = [r"\b[Bb]oth folders\b", r"\bexisting contents\b", r"\bmust\b[^.]*\bbe writable\b", r"\bUID 99\b",
+                 r"\bGID 100\b"]  # the requirement itself, not the Status line's account of the test conditions
+    report.check("readme.ownership-condition",
+                 any(all(re.search(p, s) for p in condition) for s in sentences(readme)),
+                 "the README does not say both folders and their existing contents must be writable by UID 99 and "
+                 "GID 100")
+    scope = [r"\bCampertron's (own|dedicated) appdata (folder|directory)\b",
+             r"\b([Cc]onfirm|[Cc]heck|[Vv]erify) the exact path\b", r"\b[Oo]nly if\b[^\n]*\balready exists\b"]
+    report.check("readme.ownership-scope", all(re.search(p, readme) for p in scope),
+                 "the README does not limit the ownership correction to Campertron's own, confirmed, existing folder")
+    chowns = re.findall(r"\bchown\b[^`\n]*", readme)
+    report.check("readme.chown-command", f"`{CHOWN}`" in readme and chowns == [CHOWN],
+                 f"the README must give exactly `{CHOWN}` and no other chown: {chowns}")
+    root = re.escape(os.path.dirname(APPDATA.rstrip("/")))
+    report.check("readme.appdata-root-warning",
+                 re.search(r"\b([Nn]ever|[Nn]ot|[Dd]on't|[Dd]o not)\b[^\n]*`" + root + r"`(?!/)", readme),
+                 "the README does not warn against changing the ownership of /mnt/user/appdata itself")
+    hit = WORLD_WRITABLE.search(readme) or next((s for s in plain if WORLD_WRITABLE_PROSE.search(s)), None)
+    report.check("readme.no-world-writable", not hit, f"the README recommends a world-writable mode: {hit!r}")
+    hit = ROOT_HARD.search(readme) or next((s for s in plain if ROOT_PROSE.search(s)), None)
+    report.check("readme.no-root-or-privileged", not hit, f"the README recommends root or privileged mode: {hit!r}")
+    cache = [r"\bCache folder\b", r"\bpersistent\b", r"\b[Ss]earches and Monitoring\b", r"\brefresh\b", r"\b1\.15 GB\b"]
+    report.check("readme.cache-use", any(all(re.search(p, line) for p in cache) for line in lines),
+                 "the README does not say searches and Monitoring use the persistent Cache folder, and a refresh "
+                 "1.15 GB")
+    missing = [label for label, pattern in README_SECRETS.items() if not re.search(pattern, readme)]
+    report.check("readme.secret-precedence", not missing, f"the README does not say: {', '.join(missing)}")
+    caveat = [r"\bPost ?Arg(ument)?s\b", r"\bruntime\b", r"\bnot (listed )?in the public, parser-backed\b",
+              r"\bValidate and Scan\b"]
+    report.check("readme.postargs-caveat", any(all(re.search(p, line) for p in caveat) for line in lines),
+                 "the README does not keep the PostArgs caveat: runtime proven, the portal's acceptance left to "
+                 "Validate and Scan")
+    accepted = re.compile(r"\bPost ?Arg(ument)?s\b[^.]*\b(accepted|supported|allowed|approved|valid)\b", re.I)
+    claim = next((c for s in sentences(readme) for c in claimed(accepted, s)), None)
+    report.check("readme.postargs-caveat", not claim, f"the README claims the portal accepts PostArgs: {claim!r}")
 
 
 def check_workflow(report, texts):
@@ -483,7 +621,7 @@ def check_workflow(report, texts):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Phase A static validation of the Campertron Unraid template.")
+    parser = argparse.ArgumentParser(description="Static validation of the Campertron Unraid template.")
     parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     root = os.path.abspath(parser.parse_args().root)
     report = Report()
@@ -501,7 +639,8 @@ def main():
         if not ok:
             print(f"FAIL {name}: {problem}")
     failed = sorted({name for name, _, _ in report.failures()})
-    print(f"Phase A static validation: {len(names)} checks ({len(report.results)} assertions), "
+    print(f"Static validation (Phase A and Phase B's findings): {len(names)} checks "
+          f"({len(report.results)} assertions), "
           f"{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     return 1 if failed else 0
 
