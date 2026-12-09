@@ -4,8 +4,10 @@ B's findings.
 
 It checks the repository's files, the template's and the profile's fields and safety boundaries, the icons' identity,
 and the facts the README, the LICENSE and the other documents state, among them Phase B's folder-ownership condition,
-the Cache folder's use, the secrets' precedence and the PostArgs caveat. It reads files only: standard library only,
-no network, no Docker, no Unraid and no Community Applications portal. Run from anywhere:
+the Cache folder's use, the secrets' precedence and the PostArgs caveat. The Overview must be the maintainer's approved
+concise catalog text, word for word; the operational guidance stays in the Config descriptions and the README. It reads
+files only: standard library only, no network, no Docker, no Unraid and no Community Applications portal. Run from
+anywhere:
     python3 -I tools/validate.py [--root PATH]
 Exit 0 when every check passes, 1 otherwise; each line names its check.
 """
@@ -81,25 +83,66 @@ CACHE_ONLY_REFRESH = re.compile(  # the Phase A wording that called /cache only 
     r"|(?<!not )\bonly (for|by|during|used by) (a |the )?(campground-data )?refresh", re.I)
 DESCRIPTION_FORBIDDEN = re.compile(  # no shell command or internal test identifier on the installation form
     r"\b(chown|chmod|sudo|mkdir|setfacl|docker)\b|\bPhase [A-G]\b|\b(UA|NC|RL|E|N|X)\d+\b|§")
+DESCRIPTIONS = {  # by Target: Phase B's descriptions, kept exactly, since they carry the operational guidance
+    "8790": "Port for Campertron's plain-HTTP Web interface. Keep it on a trusted home network and never forward it "
+            "from the router.",
+    "/config": "Persistent settings, searches, notification history, Web-password records and keys, and installed "
+               "campground data. The folder and its existing contents must be writable by UID 99 and GID 100. "
+               "Back it up.",
+    "/cache": "Cached campground and campsite responses, plus temporary campground-data refresh files. Searches and "
+              "Monitoring require this folder and its existing contents to be writable by UID 99 and GID 100. "
+              "A refresh needs approximately 1.15 GB of free space.",
+}
+# The maintainer's approved catalog Overview (2026-12-09): these five sentences, kept exactly. The operational guidance
+# an earlier, longer Overview carried stays in the Config descriptions and the README (README_GUIDANCE below).
+OVERVIEW_SENTENCES = (
+    "Campertron monitors Recreation.gov for campsites matching your searches and can notify you by email or ntfy when "
+    "one becomes available.",
+    "Its Web interface lets you configure searches and notifications, run searches, view results and control "
+    "Monitoring.",
+    "Settings and cached data are stored in mapped appdata folders for container updates and recreation.",
+    "The Web interface uses plain HTTP and should remain on your trusted home network.",
+    "Campertron is not affiliated with or endorsed by Recreation.gov.",
+)
+OVERVIEW = " ".join(OVERVIEW_SENTENCES)
+OVERVIEW_LIMIT = 600  # characters: the catalog summary stays concise
 OVERVIEW_FACTS = {
-    "what it does": r"watches Recreation\.gov for campsites",
-    "its notifications": r"email or ntfy",
-    "the web interface": r"Web interface",
-    "the setup code": r"one-time setup code",
-    "plain HTTP": r"plain HTTP",
-    "the trusted network": r"trusted home network",
-    "no forwarding": r"Never forward its port",
-    "the Settings folder": r"Settings folder",
-    "the Cache folder": r"Cache folder",
-    "the Cache folder's use by searches and Monitoring": r"Searches and Monitoring write [^.]*Cache folder",
-    "the container's user": r"runs as UID 99 and GID 100",
-    "the ownership condition": r"existing contents must be writable",
-    "an ownership correction": r"ownership corrected",
-    "Beam's extra port": r"Beam needs an additional port",
-    "the non-affiliation": r"not affiliated with or endorsed by Recreation\.gov",
+    "what it does": r"\bmonitors Recreation\.gov for campsites\b",
+    "its searches": r"\bsearches\b",
+    "email": r"\bemail\b",
+    "ntfy": r"\bntfy\b",
+    "its notifications": r"\bnotifications\b",
+    "its results": r"\bresults\b",
+    "Monitoring": r"\bMonitoring\b",
+    "the Web interface": r"\bWeb interface\b",
+    "the mapped appdata folders": r"\bmapped appdata folders\b",
+    "plain HTTP": r"\bplain HTTP\b",
+    "the trusted home network": r"\btrusted home network\b",
+    "the non-affiliation": r"\bnot affiliated with or endorsed by Recreation\.gov\b",
 }
 OVERVIEW_FORBIDDEN = (r"\bHTTPS\b|internet|automatic|\btested\b|\bapproved\b|\blisted\b|\bofficial\b|\bsecure\b"
                       r"|\bchown\b|\bchmod\b|\bPhase [A-G]\b")
+OVERVIEW_EXCLUDED = {  # each its own named check: what the concise Overview leaves to the descriptions and the README
+    "template.overview-no-old-text": ("text of the earlier, longer Overview", re.compile(
+        r"\bwatches Recreation\.gov\b|\bcampsites that match\b|\bThis container runs\b|\bsettings and searches\b"
+        r"|\bshould stay on\b|\bforward\w*\b|\bSettings folder\b|\bCache folder\b|\bcampground data\b"
+        r"|\bcampsite responses\b|\btemporary files\b|\bcontainer runs as\b|\bexisting contents\b"
+        r"|\banother container user\b|\bREADME\b|\badditional port\b|\bconfigure yourself\b", re.I)),
+    "template.overview-no-setup-code": ("first-start setup instructions", re.compile(
+        r"\bsetup code\b|\bone-time\b|\bcontainer log\b|\bfirst start\b|\bpassword\b|\bWebUI\b", re.I)),
+    "template.overview-no-uid-gid": ("the container's UID or GID", re.compile(
+        r"\bP?[UG]ID\b|\b99\s*:\s*100\b|--user\b|\bnobody\b|\b(user|group) (99|100)\b", re.I)),
+    "template.overview-no-ownership": ("folder ownership or its repair", re.compile(
+        r"\bchown\b|\bchmod\b|\bown(er|ers|ership|ed)\b|\bcorrect(ed|ion|ing)?\b|\brepair\w*\b|\bwritable\b"
+        r"|\bpermissions?\b", re.I)),
+    "template.overview-no-beam": ("Beam", re.compile(r"\bBeam\b|\b8791\b", re.I)),
+    "template.overview-no-refresh-space": ("a refresh or its space", re.compile(
+        r"\brefresh\w*\b|\b\d+(\.\d+)?\s*[KMGT]i?B\b|\b(free|disk) space\b|\bstag(e|ed|es|ing)\b|\btemporary\b", re.I)),
+    "template.overview-no-status": ("a test, validation, submission or release status", re.compile(
+        r"\btest(s|ed|ing)?\b|\bvalidat\w*\b|\bscan(s|ned|ning)?\b|\bsubmi(t|ts|tted|ssion|ssions)\b|\blist(ed|ing)\b"
+        r"|\bportal\b|\bpass(ed|es)?\b|\bverified\b|\bproven\b|\bpending\b|\bPhase [A-G]\b|\bgates?\b|\bUCA-D\d"
+        r"|§|\bv?\d+\.\d+\.\d+\b|\breleases?\b|\broadmap\b|\bmilestone\b", re.I)),
+}
 PROFILE = {"Icon": RAW + "icon.svg", "WebPage": f"https://github.com/{REPO}"}
 PROFILE_ELEMENTS = {"Profile", "Icon", "WebPage"}
 
@@ -136,6 +179,14 @@ README_SECRETS = {  # Phase B's secret precedence, as the README states it
     "the refused test and Monitoring's start":
         r"\btest\b[^.]*\brefused\b[^.]*\bMonitoring (does not|doesn't|cannot|can't) start",
     "the reason for no secret variable": r"\breason\b[^.]*\btemplate defines no (secret|password or token) variable",
+}
+README_GUIDANCE = {  # the guidance the earlier, longer Overview also gave, now the README's alone: each on one line
+    "readme.first-start": ("the first start's one-time setup code from the container log, then a password",
+                           [r"\bOn first start\b", r"\bcontainer log\b", r"\bone-time setup code\b", r"\bWebUI\b",
+                            r"\bchoose a password\b"]),
+    "readme.beam-port": ("that receiving by Beam needs an extra port the template does not add",
+                         [r"\bReceiving settings by Beam\b", r"\bnot configured\b", r"\b(extra|additional) port\b",
+                          r"\btemplate does not add\b"]),
 }
 CHOWN = "chown -R 99:100 " + APPDATA.rstrip("/")  # the one ownership correction the README may give
 NEGATION = re.compile(r"\b(not|no|never|without|pending|until|unless|yet|only|cannot|before)\b|n't\b", re.I)
@@ -369,13 +420,23 @@ def check_template(report, root):
     if not report.check("template.Overview", overview is not None and overview.strip(), "no <Overview>"):
         overview = ""
     overview = overview.strip()
-    report.check("template.overview-plain", 300 <= len(overview) <= 1500 and "\n" not in overview
+    report.check("template.overview-plain", 300 <= len(overview) <= OVERVIEW_LIMIT and "\n" not in overview
                  and not re.search(r"[<>\[\]*#`_]|\]\(|https?://", overview),
-                 "the Overview is not one paragraph of plain text of 300 to 1,500 characters")
+                 f"the Overview is not one paragraph of plain text of 300 to {OVERVIEW_LIMIT} characters")
+    spaced = " ".join(overview.split())  # the XML's spacing is not part of the approved text
+    report.check("template.overview-exact", spaced == OVERVIEW, "the Overview is not the approved text, word for word")
+    found = list(sentences(spaced))
+    report.check("template.overview-sentences", found == list(OVERVIEW_SENTENCES),
+                 f"the Overview's sentences are not the five approved ones in order: missing "
+                 f"{[s for s in OVERVIEW_SENTENCES if s not in found]}, unexpected "
+                 f"{[s for s in found if s not in OVERVIEW_SENTENCES]}")
     missing = [label for label, pattern in OVERVIEW_FACTS.items() if not re.search(pattern, overview)]
     report.check("template.overview-facts", not missing, f"the Overview does not say: {', '.join(missing)}")
     hit = re.search(OVERVIEW_FORBIDDEN, overview, re.I)
     report.check("template.overview-claims", not hit, f"the Overview claims {hit.group(0) if hit else ''!r}")
+    for check, (label, pattern) in OVERVIEW_EXCLUDED.items():
+        hit = pattern.search(overview)
+        report.check(check, not hit, f"the Overview gives {label}: {hit.group(0) if hit else ''!r}")
     check_config(report, template, raw)
     check_safety(report, template, raw)
 
@@ -403,6 +464,9 @@ def check_config(report, template, raw):
         matches = [c for c in configs if all(c.get(k) == v for k, v in wanted.items())]
         report.check(check, len(matches) == 1, f"no single Config entry is exactly {wanted}")
     descriptions = {c.get("Target"): c.get("Description", "") for c in configs}
+    changed = sorted(t for t, text in DESCRIPTIONS.items() if " ".join(descriptions.get(t, "").split()) != text)
+    report.check("config.descriptions-approved", not changed,
+                 f"the descriptions of {changed} are not Phase B's approved text")
     for check, target in (("config.settings-ownership", "/config"), ("config.cache-ownership", "/cache")):
         text = descriptions.get(target, "")
         missing = [label for label, pattern in OWNERSHIP.items() if not re.search(pattern, text)]
@@ -594,6 +658,9 @@ def check_readme_phase_b(report, readme):
                  "1.15 GB")
     missing = [label for label, pattern in README_SECRETS.items() if not re.search(pattern, readme)]
     report.check("readme.secret-precedence", not missing, f"the README does not say: {', '.join(missing)}")
+    for check, (label, patterns) in README_GUIDANCE.items():
+        report.check(check, any(all(re.search(p, line) for p in patterns) for line in lines),
+                     f"the README does not say {label}")
     caveat = [r"\bPost ?Arg(ument)?s\b", r"\bruntime\b", r"\bnot (listed )?in the public, parser-backed\b",
               r"\bValidate and Scan\b"]
     report.check("readme.postargs-caveat", any(all(re.search(p, line) for p in caveat) for line in lines),
