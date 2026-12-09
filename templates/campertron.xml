@@ -1,0 +1,20 @@
+<Container version="2">
+  <Name>Campertron</Name>
+  <Repository>ghcr.io/shaunanthonyhathaway/campertronconsole:latest</Repository>
+  <Registry>https://github.com/ShaunAnthonyHathaway/Campertron/pkgs/container/campertronconsole</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/ShaunAnthonyHathaway/Campertron/issues</Support>
+  <Project>https://github.com/ShaunAnthonyHathaway/Campertron</Project>
+  <Overview>Campertron watches Recreation.gov for campsites that match your searches and can notify you by email or ntfy when one becomes available. This container runs Campertron's Web interface, where you configure settings and searches, run searches, view results and control Monitoring. On first start, open the container log, copy the one-time setup code, then open the WebUI and choose a password. The Web interface uses plain HTTP and should stay on your trusted home network. Never forward its port from your router. Persistent settings and campground data use the Settings folder. Temporary refresh data uses the Cache folder. Receiving settings through Beam needs an additional port that you configure yourself. Campertron is not affiliated with or endorsed by Recreation.gov.</Overview>
+  <Category>Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8790]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/ShaunAnthonyHathaway/campertron-unraid/main/templates/campertron.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/ShaunAnthonyHathaway/campertron-unraid/main/images/campertron.png</Icon>
+  <ExtraParams>--user 99:100</ExtraParams>
+  <PostArgs>--web</PostArgs>
+  <Config Name="Web UI port" Target="8790" Default="8790" Mode="tcp" Description="Port for Campertron's plain-HTTP Web interface. Keep it on a trusted home network and never forward it from the router." Type="Port" Display="always" Required="true" Mask="false">8790</Config>
+  <Config Name="Settings folder" Target="/config" Default="/mnt/user/appdata/campertron/config" Mode="rw" Description="Persistent settings, searches, notification history, Web-password records and keys, and installed campground data. Back it up." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/campertron/config</Config>
+  <Config Name="Cache folder" Target="/cache" Default="/mnt/user/appdata/campertron/cache" Mode="rw" Description="Temporary refresh data. A campground-data refresh needs approximately 1.15 GB of free space while it runs." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/campertron/cache</Config>
+</Container>
