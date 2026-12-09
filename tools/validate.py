@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Static validation of the Campertron Unraid Community Applications template repository: Phase A's checks and Phase
-B's findings.
+"""Static validation of the Campertron Unraid Community Applications template repository: Phase A's checks, Phase
+B's findings, and the Phase C and portal status the README records.
 
 It checks the repository's files, the template's and the profile's fields and safety boundaries, the icons' identity,
 and the facts the README, the LICENSE and the other documents state, among them Phase B's folder-ownership condition,
-the Cache folder's use, the secrets' precedence and the PostArgs caveat. The Overview must be the maintainer's approved
-concise catalog text, word for word; the operational guidance stays in the Config descriptions and the README. It reads
-files only: standard library only, no network, no Docker, no Unraid and no Community Applications portal. Run from
-anywhere:
+the Cache folder's use, the secrets' precedence, the PostArgs caveat, Phase C's result on the tested Unraid 7.4.1
+server, the portal's Validate and Scan, the GitHub App the portal requires and what is still pending. The Overview
+must be the maintainer's approved concise catalog text, word for word; the operational guidance stays in the Config
+descriptions and the README. It reads files only: standard library only, no network, no Docker, no Unraid and no
+Community Applications portal. Run from anywhere:
     python3 -I tools/validate.py [--root PATH]
 Exit 0 when every check passes, 1 otherwise; each line names its check.
 """
@@ -154,9 +155,8 @@ README_FACTS = {
     "not submitted": r"not (yet )?(been )?submitted to Community Applications",
     "not listed": r"\bnot listed\b",
     "Phase B's local runtime testing": r"\bPhase B\b[^\n]*\blocal Docker host\b[^\n]*\bnot on Unraid\b",
-    "Unraid testing pending": r"[Tt]esting on an Unraid server is still pending",
+    # Phase C and the portal review superseded "Unraid testing pending" and "Validate and Scan not run": README_STATUS
     "FUSE not tested": r"\bFUSE\b[^\n]*\bnot tested\b",
-    "Validate and Scan not run": r"Validate and Scan have not been run",
     "the moving latest tag": r"moving `latest` tag",
     "two separate mechanisms": r"two separate mechanisms",
     "the digest comparison": r"compares the installed image's digest with `latest`",
@@ -194,10 +194,9 @@ CLAIMS = {
     "a listing, submission or approval": re.compile(
         r"\b(is|are|now|been|was|were|got)\s+(listed|submitted|approved|accepted)\b"
         r"|\b(listed|available) (in|on|from) Community Applications\b|\binstall (it )?from (the )?Apps\b", re.I),
-    # Phase B's local runtime result may be stated; success on Unraid, in the portal or on FUSE may not
-    "Unraid, portal, Validate, Scan or FUSE success": re.compile(
-        r"(?=.*\b(Unraid|Validate|Scan|FUSE|portal|Community Applications)\b)"
-        r".*\b(passed|passes|succeeded|verified|proven|works|worked|tested|compatible)\b", re.I),
+    # "Unraid, portal, Validate, Scan or FUSE success" is superseded: Phase C and the portal's Validate and Scan passed.
+    # What stays forbidden is judged by docs.no-later-phase-claim, docs.no-fuse-claim, docs.no-untested-claims,
+    # docs.no-portal-postargs-claim and the first claim here.
     "installed templates that update themselves": re.compile(
         r"\b(existing|installed)\b[^.]*\b(update|refresh|change|follow)\w*\b[^.]*"
         r"\b(automatic\w*|by itself|themselves|on (its|their) own)"
@@ -211,10 +210,20 @@ CLAIMS = {
 # The checks Phase B added judge a match by the negation in it or just before it, not anywhere in its sentence
 LOCAL_NEGATION = re.compile(r"\b(not|no|never|neither|nor|without|cannot|avoid|pending|yet|until)\b|n't\b", re.I)
 PROSE_NEGATION = re.compile(r"\b(not|no|never|neither|nor|without|cannot|avoid)\b|n't\b", re.I)
+WITHIN = r"(?:[^.]|\.(?=\S))*?"  # lazily, within one sentence: a period inside a version such as 7.4.1 does not end it
+
+
+def sentence_re(pattern, flags=0):
+    """The checks added for Phase C and the portal review: each [^.]* is WITHIN, so a claim is judged with its nearest
+    words and a version number does not end its sentence."""
+    return re.compile(pattern.replace("[^.]*", WITHIN), flags)
+
+
 LATER_CLAIMS = {  # each its own named check
-    "docs.no-phase-c-claim": ("Phase C or a later gate passed", re.compile(
-        r"\bPhase [C-G]\b[^.]*\b(passed|passes|succeeded|complete|completed|done|verified|proven|finished)\b"
-        r"|\b(passed|completed|finished|succeeded)\b[^.]*\bPhase [C-G]\b", re.I)),
+    # supersedes docs.no-phase-c-claim: Phase C passed (2026-12-09); Phase D and later gates have not
+    "docs.no-later-phase-claim": ("Phase D or a later gate passed", sentence_re(
+        r"\bPhases? [D-G]\b(?: and [D-G]\b)?[^.]*\b(passed|passes|succeeded|complete|completed|done|verified|proven"
+        r"|finished)\b|\b(passed|completed|finished|succeeded)\s+(the\s+)?Phases? [D-G]\b", re.I)),
     "docs.no-fuse-claim": ("FUSE tested or working", re.compile(
         r"\bFUSE\b[^.]*\b(passed|tested|works|worked|verified|proven|compatible|supported|safe|confirmed)\b"
         r"|\b(tested|verified|proven|works|worked)\b[^.]*\bFUSE\b", re.I)),
@@ -226,6 +235,105 @@ LATER_CLAIMS = {  # each its own named check
         r"\b(every|each|all|any)\b[^.]*\b(fresh|new)\b[^.]*\binstall\w*\b[^.]*\b(needs?|requires?|must)\b"
         r"|\b(needs?|requires?)\b[^.]*\bchown\b[^.]*\b(every|each|all|any)\b[^.]*\b(fresh|new)\b"
         r"|\balways\b[^.]*\bchown\b|\bchown\b[^.]*\b(first|before) (the|its|every) (first )?start", re.I)),
+    # Phase C and the portal review (2026-12-09): the claims their record must not grow into
+    "docs.no-fresh-chown-claim": ("a fresh installation needing the ownership correction", sentence_re(
+        r"\b(fresh|new)\b[^.]*\binstall\w*\b[^.]*\b(required|needed|needs|requires|had to|must)\b[^.]*"
+        r"\b(`?chown`?|ownership (repair|correction)|manual)\b"
+        r"|\b(required|needed)\b[^.]*\bchown\b[^.]*\b(fresh|new)\b", re.I)),
+    "docs.no-portal-problem-claim": ("a warning or an error in Validate or Scan", sentence_re(
+        r"\b(Validate|Scan|portal|review)\b[^.]*\b(reported|showed|gave|found|raised|had|returned|produced)\b[^.]*"
+        r"\b(a|an|one|two|three|\d+|some|several) (warnings?|errors?)\b"
+        r"|\b(warnings?|errors?)\b[^.]*\b(appeared|were reported|was reported)\b[^.]*\b(Validate|Scan|portal|review)\b",
+        re.I)),
+    "docs.no-portal-postargs-claim": ("that the portal showed or proved PostArgs", sentence_re(
+        r"\b(portal|Validate|Scan|review|payload)\b[^.]*\b(shows?|showed|shown|displays?|displayed|lists?|listed"
+        r"|reported|proved|proves|proven|confirmed|confirms|verified|verifies|demonstrated|accepted|accepts|preserved"
+        r"|kept)\b[^.]*\bPost ?Arg(ument)?s\b"
+        r"|\bPost ?Arg(ument)?s\b[^.]*\b(shown|displayed|listed|reported|proven|confirmed|verified|accepted|preserved)"
+        r"\b[^.]*\bby (the )?(portal|Validate|Scan|review)\b", re.I)),
+    "docs.no-app-overreach": ("the GitHub App on every repository, with other permissions, or opening an issue",
+                              sentence_re(
+        r"\b(installed|access|available)\b[^.]*\b(for|to|on) (all|every|any)( of (the|my|your|its))? repositor(y|ies)\b"
+        r"|\bAll repositories\b|\bContents: (write|read and write|admin)\b|\bIssues: (read|admin|none)\b(?! and write)"
+        r"|\b(app|It)\b[^.]*\b(created|opened|filed|posted)\b[^.]*\b(an|one|a|two|\d+|some|several) issues?\b")),
+}
+# Phase C, scoped to the tested server: what it did not run must not be claimed in a sentence about Unraid or Phase C
+UNRAID_SCOPE = sentence_re(r"\bPhase C\b|\bUnraid\b")
+UNRUN_SUBJECTS = (r"(setup|set-up|sign[- ]?in|signed in|search(es)?|Monitoring|refresh\w*|Export|Import"
+                  r"|image updates?|reinstall\w*|saved[- ]template\w*)")
+UNRUN_CLAIM = sentence_re(  # lazy: a claim is judged with its nearest subject, so a later negation cannot hide it
+    rf"\b{UNRUN_SUBJECTS}\b[^.]*\b(passed|succeeded|completed|worked|verified|proven|done|tested|successful(ly)?)\b"
+    rf"|\b(completed|finished|tested|verified|passed|ran)\b[^.]*\b{UNRUN_SUBJECTS}\b", re.I)
+README_STATUS = {  # Phase C and the portal review (2026-12-09): each requirement's patterns all on one README line
+    "readme.status-a-b-passed": ("that Phase A's static validation and Phase B's contained runtime testing passed",
+                                 [[r"\bPhase A\b", r"\bstatic validation\b", r"\bpassed\b"],
+                                  [r"\bPhase B\b", r"\bcontained runtime testing\b", r"\bpassed\b"]]),
+    "readme.phase-c-passed": ("that Phase C's private-template testing passed on the tested Unraid 7.4.1 server",
+                              [[r"\bPhase C\b", r"\bprivate-template testing\b", r"\bUnraid 7\.4\.1\b",
+                                r"\bpassed\b"]]),
+    "readme.phases-d-e-pending": ("that Phases D and E are still pending",
+                                  [[r"\bPhases D and E\b[^.]*\bpending\b"]]),
+    "readme.fresh-ownership": ("the fresh folders on the tested Unraid 7.4.1 server: a root:root parent, the config "
+                               "and cache folders UID 99 and GID 100, all mode 0755",
+                               [[r"\bOn the tested Unraid 7\.4\.1 server\b", r"\bfresh\b",
+                                 r"\bparent folder\b[^.]*\broot:root\b",
+                                 r"\b`?config`? and `?cache`? folders\b[^.,]*\bUID 99\b[^.,]*\bGID 100\b,? (all )?with "
+                                 r"mode 0755\b"]]),
+    "readme.fresh-no-chown": ("that the fresh installation started without a manual chown",
+                              [[r"\bfresh container started without a manual `chown`"]]),
+    "readme.chown-migration": ("that the ownership correction is for folders from a manual installation or UID 1654",
+                               [[r"\bmanual Docker installation\b", r"\bUID 1654\b", r"\bwrong owner\b"]]),
+    "readme.portal-status": ("that Validate passed all four checks and Scan all seven, with no warnings or errors",
+                             [[r"\bValidate passed all four checks\b", r"\bScan passed all seven checks\b",
+                               r"\bno warnings or errors\b"]]),
+    "readme.portal-review": ("the portal review: OpenID Connect, the public URL, one pullable Docker application, no "
+                             "duplicate, Review step 3 of 5, Continue to Submit not clicked, 0 of 0, no draft",
+                             [[r"\bOpenID Connect\b", r"\bpublic URL\b", r"\bone Docker application\b", r"\bpullable\b",
+                               r"\bno duplicate\b", r"\bstep 3 of 5\b", r"\bwithout Continue to Submit\b",
+                               r"\b0 of 0\b", r"\bno draft\b", r"\bnothing became public\b"]]),
+    "readme.phase-c-limits": ("what Phase C did not do: setup, sign-in, a real search, Monitoring, a refresh, Export, "
+                              "Import, an update, a reinstallation, a saved-template test",
+                              [[r"\bPhase C did not\b", r"\bsetup\b", r"\bsign in\b", r"\bno real search\b",
+                                r"\bMonitoring\b", r"\brefresh\b", r"\bExport\b", r"\bImport\b", r"\bimage update\b",
+                                r"\breinstallation\b", r"\bsaved-template test\b"]]),
+    "readme.github-app": ("the GitHub App: Unraid Community Apps by the organization unraid, only for this repository, "
+                          "Contents: read and Issues: write, no issue so far, kept installed, a wider permission "
+                          "approved first",
+                          [[r"\bUnraid Community Apps\b", r"\borganization `unraid`", rf"\bonly for `{REPO}`",
+                            r"\bContents: read\b", r"\bIssues: write\b",
+                            r"\b(created|opened|filed) no issues?\b"
+                            r"|\b(has not|hasn't|did not) (created?|opened?|filed?) (an|any) issues?\b",
+                            r"\bstays installed\b",
+                            r"\b[Rr]emoving it\b", r"\bwider permission\b[^.]*\bapproval\b"]]),
+    "readme.github-app-undisclosed": ("that neither the public help nor the audit disclosed the app requirement",
+                                      [[r"\bNeither\b[^.]*\bpublic help\b[^.]*\bnor\b[^.]*\b(disclosed|mentioned)\b"]]),
+    "readme.2fa-acknowledgement": ("that no 2FA acknowledgement appeared up to Review, step 3 of 5, or was given",
+                                   [[r"\b2FA acknowledgement\b", r"\bstep 3 of 5\b",
+                                     r"\b(none has been|not (yet )?been) given\b"]]),
+}
+README_STALE = {  # the status before Phase C and the portal review: none may come back
+    "readme.no-phase-c-pending": ("Phase C pending", sentence_re(
+        r"\bPhase C\b[^.]*\b(pending|not yet|later|to come|still to)\b|\(Phase C( and later)?\)")),
+    "readme.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
+        r"\b(never|not yet|not been|hasn't been|has not been|have not been|haven't been)\b[^.]*\b(tested|run|installed"
+        r"|tried)\b[^.]*\bon (an |the )?Unraid\b|\b[Tt]esting on (an |the )?Unraid( server)? is (still )?pending\b"
+        r"|\bUnraid testing\b[^.]*\b(pending|not (yet )?(begun|started|run))\b|\buntested on Unraid\b")),
+    "readme.no-expected-ownership": ("a fresh installation's ownership only expected or unverified", sentence_re(
+        r"\b(expected|assumed|presumed|should|likely|probably)\b[^.]*\b(create|creates)\b[^.]*"
+        r"\b(folders?|owned|99|UID)\b"
+        r"|\bnot (yet )?verified\b[^.]*\b(Unraid|ownership|folders?)\b|\bnot expected to need\b")),
+    "readme.no-unrun-portal": ("Validate or Scan not run, or left to decide", sentence_re(
+        r"\b(Validate|Scan)\b[^.]*\bnot (yet )?(been )?run\b|\bnever (been )?run\b[^.]*\b(Validate|Scan)\b"
+        r"|\b(Validate|Scan)\b[^.]*\b(will|would) decide\b|\b(Validate|Scan)\b[^.]*\b(pending|still to (come|run))\b")),
+}
+README_DENIALS = {  # judged like LATER_CLAIMS, on the README's sentences
+    "readme.github-app-undisclosed": ("that public help or the audit disclosed the app requirement", sentence_re(
+        r"\b(public help|help pages?|documentation|docs|audit\w*)\b[^.]*\b(disclosed|discloses|mentioned|mentions"
+        r"|documented|documents|described|lists|listed|states|stated)\b[^.]*\b(app|requirement|prerequisite)\b", re.I)),
+    "readme.2fa-acknowledgement": ("a 2FA acknowledgement given", sentence_re(
+        r"\b(2FA|two-factor)\b[^.]*\backnowledg\w*\b[^.]*\b(was |has been |were )?(given|made|completed|submitted|sent"
+        r"|accepted|done|provided)\b|\backnowledg\w*\b[^.]*\b(2FA|two-factor)\b[^.]*\b(was|has been|were) (given|made"
+        r"|completed|submitted|sent|accepted|provided)\b", re.I)),
 }
 EMPTY_SHADOW = re.compile(  # the wrong precedence: an empty variable over a configured file
     r"\bempty\b[^.]*?\b(shadow|override|take precedence over|win over)s?\b", re.I)
@@ -619,7 +727,12 @@ def check_documents(report, texts):
         hit = CACHE_ONLY_REFRESH.search(texts.get(name, ""))
         report.check("docs.cache-not-only-refresh", not hit,
                      f"{name} describes the Cache folder as only a refresh's data: {hit.group(0) if hit else ''!r}")
+        wrong = [c for s in sentences(text) if UNRAID_SCOPE.search(s) for c in claimed(UNRUN_CLAIM, s)]
+        report.check("docs.no-untested-claims", not wrong,
+                     f"{name} claims on Unraid what Phase C did not run (setup, sign-in, a search, Monitoring, a "
+                     f"refresh, Export, Import, an update, a reinstallation or a saved template): {wrong[:1]}")
     check_readme_phase_b(report, readme)
+    check_readme_status(report, readme)
     report.check("license.text", texts.get("LICENSE") == LICENSE_TEXT,
                  "LICENSE is not the complete MIT license for 2026 Shaun Hathaway")
 
@@ -641,7 +754,7 @@ def check_readme_phase_b(report, readme):
              r"\b([Cc]onfirm|[Cc]heck|[Vv]erify) the exact path\b", r"\b[Oo]nly if\b[^\n]*\balready exists\b"]
     report.check("readme.ownership-scope", all(re.search(p, readme) for p in scope),
                  "the README does not limit the ownership correction to Campertron's own, confirmed, existing folder")
-    chowns = re.findall(r"\bchown\b[^`\n]*", readme)
+    chowns = re.findall(r"\bchown\b(?=[ \t]+[-\w/])[^`\n]*", readme)  # commands, not the word `chown` in prose
     report.check("readme.chown-command", f"`{CHOWN}`" in readme and chowns == [CHOWN],
                  f"the README must give exactly `{CHOWN}` and no other chown: {chowns}")
     root = re.escape(os.path.dirname(APPDATA.rstrip("/")))
@@ -661,14 +774,30 @@ def check_readme_phase_b(report, readme):
     for check, (label, patterns) in README_GUIDANCE.items():
         report.check(check, any(all(re.search(p, line) for p in patterns) for line in lines),
                      f"the README does not say {label}")
-    caveat = [r"\bPost ?Arg(ument)?s\b", r"\bruntime\b", r"\bnot (listed )?in the public, parser-backed\b",
-              r"\bValidate and Scan\b"]
+    caveat = [r"\bPost ?Arg(ument)?s\b", r"\bruntime\b", r"\bUnraid 7\.4\.1\b", r"\bafter the image\b",
+              r"\bnot (listed )?in the public, parser-backed\b", r"\bValidate and Scan\b", r"\b(does|do) not show\b",
+              r"\bunconfirmed\b"]
     report.check("readme.postargs-caveat", any(all(re.search(p, line) for p in caveat) for line in lines),
-                 "the README does not keep the PostArgs caveat: runtime proven, the portal's acceptance left to "
-                 "Validate and Scan")
+                 "the README does not keep the PostArgs caveat: proven at runtime and on Unraid 7.4.1, not shown by "
+                 "the portal's Validate and Scan, its handling in the feed unconfirmed")
     accepted = re.compile(r"\bPost ?Arg(ument)?s\b[^.]*\b(accepted|supported|allowed|approved|valid)\b", re.I)
     claim = next((c for s in sentences(readme) for c in claimed(accepted, s)), None)
     report.check("readme.postargs-caveat", not claim, f"the README claims the portal accepts PostArgs: {claim!r}")
+
+
+def check_readme_status(report, readme):
+    """Phase C's result and the portal review (2026-12-09) as the README states them, and none of the status they
+    superseded."""
+    lines = readme.splitlines()
+    for check, (label, requirements) in README_STATUS.items():
+        report.check(check, all(any(all(re.search(p, line) for p in patterns) for line in lines)
+                                for patterns in requirements), f"the README does not say {label}")
+    for check, (label, pattern) in README_STALE.items():
+        stale = [m.group(0) for s in sentences(readme) for m in pattern.finditer(s)]
+        report.check(check, not stale, f"the README still says {label}: {stale[:1]}")
+    for check, (label, pattern) in README_DENIALS.items():
+        wrong = [c for s in sentences(readme) for c in claimed(pattern, s)]
+        report.check(check, not wrong, f"the README claims {label}: {wrong[:1]}")
 
 
 def check_workflow(report, texts):
@@ -706,7 +835,7 @@ def main():
         if not ok:
             print(f"FAIL {name}: {problem}")
     failed = sorted({name for name, _, _ in report.failures()})
-    print(f"Static validation (Phase A and Phase B's findings): {len(names)} checks "
+    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status): {len(names)} checks "
           f"({len(report.results)} assertions), "
           f"{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     return 1 if failed else 0
