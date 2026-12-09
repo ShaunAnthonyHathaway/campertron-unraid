@@ -9,14 +9,26 @@ This repository holds the Unraid Community Applications template for [Campertron
 
 ## Status
 
-The template passes this repository's static checks. It is not ready for submission yet.
+The template has passed private-template testing on an Unraid 7.4.1 server and the Community Applications portal's pre-submission checks, but it has not been submitted to Community Applications and is not listed there.
 
-- It has not been submitted to Community Applications and is not listed there.
-- Runtime testing (Phase B) ran the published Campertron 0.6.0 image with the template's user, folders and Post Arguments on a local Docker host, not on Unraid. It ran as `--user 99:100` without problems when both folders and their existing contents were writable by UID 99 and GID 100 (see [Folder ownership](#folder-ownership)), and it found no defect in Campertron.
-- Testing on an Unraid server is still pending (Phase C and later). How Unraid 7.4.1 creates the two folders, and SQLite and the Monitoring lock on Unraid's appdata path, which is a FUSE filesystem, are not tested yet.
-- Community Applications' Validate and Scan have not been run yet.
+- **Phase A**, static validation: passed. The Validate workflow runs it on every change.
+- **Phase B**, contained runtime testing of the published Campertron 0.6.0 image with the template's user, folders and Post Arguments on a local Docker host, not on Unraid: passed. It ran as `--user 99:100` without problems when both folders and their existing contents were writable by UID 99 and GID 100 (see [Folder ownership](#folder-ownership)), and it found no defect in Campertron.
+- **Phase C**, private-template testing on an Unraid 7.4.1 server: passed (see [Tested on Unraid 7.4.1](#tested-on-unraid-741)).
+- **Community Applications portal:** Validate passed all four checks and Scan passed all seven checks, with no warnings or errors (see [For maintainers](#for-maintainers)).
+- **Phases D and E** are still pending. They cover Campertron's database and Monitoring lock on Unraid's appdata path, a FUSE filesystem, which are not tested yet, then Export and Import, restarts, image updates, recreation and reinstallation. The submission comes only after them, with the maintainer's separate approval.
 
-Until then, Campertron's [Docker guide](https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md) is the way to run Campertron on Unraid.
+Until the template is listed, Campertron's [Docker guide](https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md) is the way to run Campertron on Unraid.
+
+### Tested on Unraid 7.4.1
+
+Phase C installed the template as a private user template on one Unraid 7.4.1 server, under a test name with a host port and an appdata folder of its own, then removed everything it created. It used the template from before its Overview was shortened; nothing else in the template has changed since.
+
+- Unraid's standard user-template mechanism worked without Developer Mode, and the template, its icon and its installation form rendered correctly.
+- Unraid placed Extra Parameters `--user 99:100` before the image, where it set the container's user, and Post Arguments `--web` after the image, where it became Campertron's argument.
+- A fresh installation started without any manual ownership repair (see [Folder ownership](#folder-ownership)).
+- The WebUI link used the server's LAN address and the chosen host port, and the one-time setup code appeared through Unraid's Logs action.
+- Folders with an incompatible owner were refused safely, and the ownership correction under [Folder ownership](#folder-ownership) restored operation on disposable test folders.
+- Phase C did not complete the setup or sign in, and ran no real search, Monitoring, campground-data refresh, Export or Import, image update, reinstallation or saved-template test.
 
 ## Planned installation defaults
 
@@ -34,13 +46,13 @@ The Settings folder keeps your settings, searches, notification history, the web
 
 The Cache folder is its own persistent mapping, separate from the Settings folder. Searches and Monitoring write cached campground and campsite responses to it, and a refresh of the campground data stages its temporary files there and needs about 1.15 GB free while it runs. Both folders must stay writable.
 
-Post Arguments `--web` started the web interface in the runtime tests. Whether Community Applications accepts `PostArgs` is still open: the field is not listed in the public, parser-backed template field reference, so Validate and Scan will decide.
+Post Arguments `--web` started the web interface in Phase B's runtime tests, and in Phase C, Unraid 7.4.1 kept it after the image and Campertron ran it. `PostArgs` is not in the public, parser-backed template field reference. The portal's Validate and Scan passed without a warning, but its pre-submission review does not show `PostArgs`, `ExtraParams`, the Config entries, `WebUI`, `Project`, `Support` or `TemplateURL`, so they gave no direct evidence of how the Community Applications feed will carry them. That stays unconfirmed until the template is listed or a moderator comments on it; the template's source and its installation on Unraid 7.4.1 are correct.
 
 ## Folder ownership
 
 The container runs as UID 99 and GID 100, set by `--user 99:100` (on Unraid, the `nobody` user and the `users` group). Both folders, and their existing contents, must be writable by UID 99 and GID 100. Otherwise Campertron stops with an error in the container log, or Monitoring does not start.
 
-- A new installation is expected to have Unraid create both folders owned by UID 99 and GID 100, but Unraid 7.4.1's actual behavior is not verified yet (Phase C).
+- On the tested Unraid 7.4.1 server, a fresh private-template installation created the parent folder owned by root:root and the `config` and `cache` folders owned by UID 99 and GID 100, all with mode 0755. The fresh container started without a manual `chown`. Other Unraid versions and configurations are not tested.
 - Folders from a manual Docker installation, or from an earlier run as the image's own user, UID 1654, can have the wrong owner. Campertron's Docker guide runs the image as that user.
 
 Only if Campertron's appdata folder already exists with the wrong owner, correct it:
@@ -50,7 +62,7 @@ Only if Campertron's appdata folder already exists with the wrong owner, correct
 3. In the Unraid terminal, run `chown -R 99:100 /mnt/user/appdata/campertron`, with your confirmed path if it differs. This changes both the `config` and `cache` folders and everything in them.
 4. Start the container.
 
-Never run it on `/mnt/user/appdata` itself or on another application's folder: it would change the owner of every application's data. A new installation is not expected to need it. Don't make the folders world-writable, and don't run the container as root or in privileged mode instead.
+Never run it on `/mnt/user/appdata` itself or on another application's folder: it would change the owner of every application's data. On the tested server, a fresh installation did not need it. Don't make the folders world-writable, and don't run the container as root or in privileged mode instead.
 
 ## Image updates and template changes
 
@@ -73,9 +85,12 @@ Report a problem with this template at [Campertron's issues](https://github.com/
 
 ## For maintainers
 
-- Static validation: `python3 -I tools/validate.py`, Phase A's checks and Phase B's findings. The Validate workflow runs it on every pull request and on every push to `main`.
-- The template is submitted only after testing on Unraid, and Validate and Scan, and only with the maintainer's explicit approval.
-- Each Config element's text is its value, equal to its `Default` attribute: Unraid's current WebGUI source reads the text, `tools/validate.py` keeps the two equal, and Validate and Scan are the later portal-level check.
+- Static validation: `python3 -I tools/validate.py`: Phase A's checks, Phase B's findings, and the Phase C and portal status recorded here. The Validate workflow runs it on every pull request and on every push to `main`.
+- The template is submitted only after Phases D and E, and only with the maintainer's explicit approval. Run the portal's Validate and Scan again after every meaningful change.
+- **Portal review (2026-12-09).** The maintainer signed in to the Community Applications portal through Unraid's ordinary OpenID Connect sign-in and entered this repository's public URL. Validate checked that the repository is public, active and MIT-licensed and that the GitHub App below can read it; Scan found one Docker application, Campertron, with a pullable image and no duplicate. The review stopped at Review, step 3 of 5, without Continue to Submit: My submissions stayed at 0 of 0, no draft was stored and nothing became public.
+- **GitHub App.** The portal's Validate step refused to start until the GitHub App "Unraid Community Apps", published by the GitHub organization `unraid`, was installed for this repository. Neither the portal's public help nor the milestone's audit sources disclosed this requirement. The app is installed only for `ShaunAnthonyHathaway/campertron-unraid`, with the repository permissions Contents: read and Issues: write, and it has created no issue so far. It stays installed for later re-scans, the submission and moderation; removing it may block the portal's validation or repository-health checks. Any wider permission needs its own review and approval.
+- **Two-factor acknowledgement.** Community Applications' policy asks for an acknowledgement of two-factor authentication to its moderators, and the milestone's read-only audit observed the GitHub account's two-factor status. No 2FA acknowledgement appeared up to Review, step 3 of 5, and none has been given to Community Applications yet; it may come at the submission or from a moderator. Don't open Submit just to look for it.
+- Each Config element's text is its value, equal to its `Default` attribute: Unraid's current WebGUI source reads the text, Phase C's installation used it, and `tools/validate.py` keeps the two equal. The portal's review does not show the Config entries.
 - `icon.svg` is a byte-for-byte copy of Campertron's approved icon, and `images/campertron.png` is rendered from it. Both are written by `python3 -I tools/render-icon.py PATH/TO/Campertron/assets/icon/campertron-icon.svg`, which refuses any other source:
 
 | | |
