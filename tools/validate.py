@@ -377,7 +377,8 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
                                    [[r"\b2FA acknowledgement\b", r"\bstep 3 of 5\b",
                                      r"\b(none has been|not (yet )?been) given\b"]]),
 }
-RECORD_STALE = {  # the status before Phase C and the portal review: none may come back, in the README or the RECORD
+RECORD_STALE = {  # the status before Phase C, the portal review and its G11 re-run: none may come back, in the README
+    # or the RECORD
     "record.no-phase-c-pending": ("Phase C pending", sentence_re(
         r"\bPhase C\b[^.]*\b(pending|not yet|later|to come|still to)\b|\(Phase C( and later)?\)")),
     "record.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
@@ -391,6 +392,9 @@ RECORD_STALE = {  # the status before Phase C and the portal review: none may co
     "record.no-unrun-portal": ("Validate or Scan not run, or left to decide", sentence_re(
         r"\b(Validate|Scan)\b[^.]*\bnot (yet )?(been )?run\b|\bnever (been )?run\b[^.]*\b(Validate|Scan)\b"
         r"|\b(Validate|Scan)\b[^.]*\b(will|would) decide\b|\b(Validate|Scan)\b[^.]*\b(pending|still to (come|run))\b")),
+    "record.no-g11-portal-pending": ("the portal's Validate and Scan still to run on the G11 template", sentence_re(
+        r"\b(Validate|Scan)\b[^.]*\b(are|is) (still )?to (run|be run)( again)?\b[^.]*\bG11\b"
+        r"|\bG11\b[^.]*\b(Validate|Scan)\b[^.]*\b(are|is) (still )?to (run|be run)\b|\brun again on the G11 template\b")),
 }
 RECORD_DENIALS = {  # judged like LATER_CLAIMS, on the README's and the RECORD's sentences
     "record.github-app-undisclosed": ("that public help or the audit disclosed the app requirement", sentence_re(
@@ -435,10 +439,19 @@ RECORD_G11 = {  # G11 (2026-12-12): each requirement's patterns all on one RECOR
                          [[r"`0\.6\.1`, `0\.6` and `latest`", r"sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c8"
                            r"7f8544274fff8"], [r"\brevision `72b4f3d6842d369ffdcd3ca5c4ce86cb5c614c1e`"],
                           [r"\brelease 479468453, Latest, immutable\b"]]),
-    "record.g11-pending": ("that the G11 template is still to be installed on Unraid and Validate and Scan are to run "
-                           "again on it, before Phases D and E and the submission",
+    # The portal's re-run on the G11 template (2026-12-12): Validate and Scan passed at the G11 merge, nothing submitted
+    "record.g11-portal": ("the portal's Validate and Scan on the G11 template: four and seven checks passed with no "
+                          "warnings or errors at the G11 merge, stopped at step 3 of 5, nothing submitted",
+                          [[r"\*\*Portal re-run on the G11 template \(2026-12-12\)\.\*\*", r"\bseparate approval\b",
+                            r"\bValidate passed its four checks again\b", r"\bScan passed all seven checks again\b",
+                            r"\bno warnings or errors\b", r"`2af803044ea4f130a6a78348768467a1c59ddaa6`",
+                            r"\bno Config entry\b", r"\bstep 3 of 5, without Continue to Submit\b",
+                            r"\b0 of 0 before and after\b"]]),
+    "record.g11-pending": ("that the G11 template is still to be installed on Unraid, before Phases D and E, a last "
+                           "Validate and Scan and the submission",
                            [[r"\bG11 template is still to be installed on an Unraid server\b"],
-                            [r"\bValidate and Scan, run again on the G11 template\b"],
+                            [r"\bG11 template installed as a private template on Unraid\b[^\n]*\bBeam entry removed\b"],
+                            [r"\bValidate and Scan once more after the last template commit\b"],
                             [r"\bPhases D and E, restarted from a fresh installation\b", r"\bBeam receive\b",
                              r"\bBeam send\b"]]),
 }
