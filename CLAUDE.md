@@ -14,7 +14,7 @@ The Unraid Community Applications template for Campertron (<https://github.com/S
 - The milestone's plan, decisions (UCA-D1 to UCA-D8) and gates are kept in Campertron's `docs/ai-context/unraid-ca-plan.md`. That file is the authority; don't duplicate it here.
 
 ## Current scope
-- Phases A, B and C and the portal's Validate and Scan passed, as `docs/maintainers.md` records. G11 (2026-12-12) added the optional Beam receiving port; the G11 template is still to be installed on Unraid, and Validate and Scan are to run again on it. Phases D and E are pending. The template has not been submitted to Community Applications and is not listed there.
+- Phases A, B and C and the portal's Validate and Scan passed, as `docs/maintainers.md` records. G11 (2026-12-12) added the optional Beam receiving port, and the portal's Validate and Scan passed on it the same day; the G11 template is still to be installed on Unraid. Phases D and E are pending. The template has not been submitted to Community Applications and is not listed there.
 - Run `python3 -I tools/validate.py` before every commit; it must pass. Every change reaches `main` through a branch and a pull request.
 
 ## Phase B: local runtime tests (2026-12-09)
@@ -38,6 +38,7 @@ The Unraid Community Applications template for Campertron (<https://github.com/S
 - Unraid's rules (its WebGUI source): `Required` false only drops the field's `required` mark; a blank field takes the `Default`, so it still publishes 8791; only Remove leaves the mapping out. Never document a blank field as disabling Beam, never hide the entry (`Display` advanced) while it is published, and never empty its `Default` (Docker would pick a random host port).
 - A port mapping makes a receiver reachable; Campertron listens on 8791 only while a receiver waits for its one transfer. Never describe the mapping as starting a receiver, and never give router-forwarding advice.
 - The image is `0.6.1`, index `sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8`, revision `72b4f3d6842d369ffdcd3ca5c4ce86cb5c614c1e`; the template keeps `:latest`. G11's approval covered pulling and running it once, contained, for this change only.
+- With its own approval, the portal's Validate (four checks) and Scan (seven) passed on the G11 template at `main` `2af8030` on 2026-12-12, with no warnings, errors or duplicates; the review stopped at step 3 of 5, nothing was submitted, and the GitHub App was unchanged. The response still carries no Config entry, so it shows nothing about the Beam port itself.
 
 ## Each needs the maintainer's separate, explicit approval
 Pulling or running the image again; anything on an Unraid server, including Phases D and E, another private template or Developer Mode; the Community Applications portal (sign-in, Validate, Scan, Continue to Submit); any change to the Unraid Community Apps GitHub App; the submission; a forum post; any repository setting, ruleset or branch protection; releases, Pages, packages, secrets or variables; any change to Campertron or its image. Never publish an image from here: the image is Campertron's.
