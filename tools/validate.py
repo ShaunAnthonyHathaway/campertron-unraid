@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Static validation of the Campertron Unraid Community Applications template repository: Phase A's checks, Phase
-B's findings, the Phase C and portal status, G11's optional Beam receiving port and Phase D's record.
+B's findings, the Phase C and portal status, G11's optional Beam receiving port, Phase D's and Phase E's records and
+the submission's.
 
 It checks the repository's files, the template's and the profile's fields and safety boundaries, the icons' identity,
 and the facts the documents state. The README is the users' guide: it must give the installation, the defaults, the
 first start, the Beam, network, backup and ownership guidance, and no internal validation detail. docs/maintainers.md is
 the maintainer record: Phase B's folder-ownership condition, the secrets' precedence, the PostArgs caveat, Phase C's
 result on the tested Unraid 7.4.1 server, the portal's Validate and Scan, the GitHub App the portal requires, G11, Phase
-D's operational validation on that server and what is still pending. The Overview must be the maintainer's approved
-concise catalog text, word for word, and the Beam port's description G11's approved text. The `-p` arguments are derived
-with Unraid's own rules (an empty field takes its Default; only a removed entry publishes nothing). It reads files only:
-standard library only, no network, no Docker, no Unraid and no Community Applications portal. Run from anywhere:
+D's operational validation and Phase E's lifecycle on that server, the submission, and what remains. The Overview must
+be the maintainer's approved concise catalog text, word for word, and the Beam port's description G11's approved text.
+The `-p` arguments are derived with Unraid's own rules (an empty field takes its Default; only a removed entry publishes
+nothing). It reads files only: standard library only, no network, no Docker, no Unraid and no Community Applications
+portal. Run from anywhere:
     python3 -I tools/validate.py [--root PATH]
 Exit 0 when every check passes, 1 otherwise; each line names its check.
 """
@@ -256,8 +258,10 @@ RECORD_SECRETS = {  # Phase B's secret precedence, as the RECORD states it
 CHOWN = "chown -R 99:100 " + APPDATA.rstrip("/")  # the one ownership correction the README may give
 NEGATION = re.compile(r"\b(not|no|never|without|pending|until|unless|yet|only|cannot|before)\b|n't\b", re.I)
 CLAIMS = {
-    "a listing, submission or approval": re.compile(
-        r"\b(is|are|now|been|was|were|got)\s+(listed|submitted|approved|accepted)\b"
+    # "a listing, submission or approval" until 2026-12-12: the repository was then submitted once and auto-approved,
+    # so only a listing, which waits for a catalog build, stays forbidden (record.submission-status records the rest)
+    "a listing": re.compile(
+        r"\b(is|are|now|been|was|were|got)\s+(listed|accepted)\b"
         r"|\b(listed|available) (in|on|from) Community Applications\b|\binstall (it )?from (the )?Apps\b"
         r"|\b(install|find|search for)\b[^.]*\b(in|from|on) (the )?\**Apps\**( tab)?\b", re.I),
     # "Unraid, portal, Validate, Scan or FUSE success" is superseded: Phase C and the portal's Validate and Scan passed.
@@ -286,8 +290,9 @@ def sentence_re(pattern, flags=0):
 
 
 LATER_CLAIMS = {  # each its own named check
-    # supersedes docs.no-phase-c-claim: Phase C passed (2026-12-09), Phases D and E (2026-12-12); Phase F, the last
-    # Validate and Scan, and Phase G, the submission (the names of Campertron's plan), have not
+    # supersedes docs.no-phase-c-claim: Phase C passed (2026-12-09), Phases D and E (2026-12-12). Phase F, the last
+    # Validate and Scan, and Phase G, the submission (the names of Campertron's plan), ran on 2026-12-12, but whether
+    # they passed is the plan's to record: this repository describes them in plain words and never names them passed
     "docs.no-later-phase-claim": ("Phase F or G passed", sentence_re(
         r"\b(Phases? [FG]|Phases [A-E] and [FG])\b(?: and [FG]\b)?[^.]*\b(passed|passes|succeeded|complete|completed"
         r"|done|verified|proven|finished)\b|\b(passed|completed|finished|succeeded)\s+(the\s+)?(Phases? [FG]"
@@ -399,12 +404,19 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
                             r"\b[Rr]emoving it\b", r"\bwider permission\b[^.]*\bapproval\b"]]),
     "record.github-app-undisclosed": ("that neither the public help nor the audit disclosed the app requirement",
                                       [[r"\bNeither\b[^.]*\bpublic help\b[^.]*\bnor\b[^.]*\b(disclosed|mentioned)\b"]]),
-    "record.2fa-acknowledgement": ("that no 2FA acknowledgement appeared up to Review, step 3 of 5, or was given",
-                                   [[r"\b2FA acknowledgement\b", r"\bstep 3 of 5\b",
+    "record.2fa-acknowledgement": ("that no 2FA acknowledgement appeared up to the submission at step 4 of 5, or was "
+                                   "given",
+                                   [[r"\b2FA acknowledgement\b", r"\bstep 4 of 5\b", r"\bsubmission was made\b",
                                      r"\b(none has been|not (yet )?been) given\b"]]),
+    # the submission (2026-12-12): once, auto-approved, not yet listed
+    "record.submission-status": ("the submission once, after Validate and Scan at the final revision, submission 1133 "
+                                 "auto-approved, and Campertron not listed until the next catalog build",
+                                 [[r"^- \*\*Submission\*\*, once, of this repository\b", r"\bmade on 2026-12-12\b",
+                                   r"\bfinal revision\b", r"\bsubmission 1133\b", r"\bauto-approved\b",
+                                   r"\bnext Community Applications build\b", r"\bnot listed\b"]]),
 }
 RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run, the G11 installation on Unraid,
-    # Phase D and Phase E: none may come back, in the README or the RECORD
+    # Phase D, Phase E and the submission: none may come back, in the README or the RECORD
     "record.no-phase-c-pending": ("Phase C pending", sentence_re(
         r"\bPhase C\b[^.]*\b(pending|not yet|later|to come|still to)\b|\(Phase C( and later)?\)")),
     "record.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
@@ -434,6 +446,12 @@ RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run
     "record.no-kept-installation": ("Campertron still installed and running on the server", sentence_re(
         r"\bCampertron (stays|remains|is still) installed\b|\bkeeps Campertron installed\b"
         r"|\bmust account for that installation\b")),
+    # the submission (2026-12-12): made once and auto-approved
+    "record.no-submission-pending": ("the repository not submitted, or the submission still ahead", sentence_re(
+        r"\b(has|have|had) not (yet )?been submitted\b|\bnot (yet )?submitted to Community Applications\b"
+        r"|\bnever (been )?submitted\b|\b[Tt]he submission\b[^.]*\b(is|stays?|remains?) (still )?(pending|ahead"
+        r"|to come)\b|\bsubmission comes only after\b|^The submission, once, of this repository\b"
+        r"|^Validate and Scan once more after the last template commit\b|\bDon't open Submit\b")),
     "record.no-g11-unraid-pending": ("the G11 template still to be installed on Unraid", sentence_re(
         r"\bG11 template\b[^.]*\b(is|are) (still |yet )?to be installed\b|\b(still|yet) to be installed on (an )?Unraid\b"
         r"|\bG11 template installed as a private template on Unraid\b|\bG11 template\b[^.]*\bnot (yet )?(been )?installed\b")),
@@ -448,7 +466,8 @@ RECORD_DENIALS = {  # judged like LATER_CLAIMS, on the README's and the RECORD's
         r"|completed|submitted|sent|accepted|provided)\b", re.I)),
 }
 RECORD_FACTS = {  # moved from the README with G11, unchanged
-    "not submitted": r"not (yet )?(been )?submitted to Community Applications",
+    # "not submitted" until 2026-12-12: submitted once and auto-approved, but not yet listed
+    "the submission": r"\bsubmitted to Community Applications once, on 2026-12-12, and auto-approved\b",
     "not listed": r"\bnot listed\b",
     "Phase B's local runtime testing": r"\bPhase B\b[^\n]*\blocal Docker host\b[^\n]*\bnot on Unraid\b",
     # Phase C and the portal review superseded "Unraid testing pending" and "Validate and Scan not run": RECORD_STATUS.
@@ -623,16 +642,54 @@ RECORD_PHASE_E = {  # Phase E on Unraid 7.4.1 (2026-12-12): each requirement's p
                               [[r"^- \*\*Limits\.\*\*", r"\bnot an upgrade between versions\b",
                                 r"\bNo campground-data refresh ran in Phase D or E\b", r"\bone server\b",
                                 r"\btheir own report\b"]]),
-    # the gates that remain after Phase E (record.gates-pending until then): the last Validate and Scan, then one
-    # submission, its moderation and listing checked without resubmitting
-    "record.gates-remaining": ("that a last Validate and Scan at the final revision, then one submission, are what "
-                               "remains",
-                               [[r"\bPhase E then ran the lifecycle on Unraid 7\.4\.1\b",
-                                 r"\bcovered by the maintainer's approval of 2026-12-12\b"],
-                                [r"^1\. Validate and Scan once more after the last template commit, at the final "
-                                 r"revision\b"],
-                                [r"^2\. The submission, once, of this repository\b", r"\bwithout resubmitting\b",
-                                 r"\bforum topic only with its own approval\b"]]),
+    # what remains after the submission (record.gates-pending until Phase E, record.gates-remaining until the
+    # submission): the listing checked without resubmitting, Campertron's own records, and nothing more unapproved
+    "record.gates-after-submission": ("that the listing, checked without resubmitting, Campertron's own records, and "
+                                      "only separately approved posts or submissions remain",
+                                      [[r"\bBoth steps that remained after it are done\b",
+                                        r"\bsubmitted once and auto-approved\b"],
+                                       [r"^1\. The listing\b", r"\bwithout resubmitting\b",
+                                        r"\bnext Community Applications build\b", r"\bApps tab in its own change\b"],
+                                       [r"^2\. Campertron's own records\b", r"\bnever written from here\b"],
+                                       [r"^3\. A forum topic\b", r"\bresubmission\b", r"\bsecond submission\b",
+                                        r"\bonly with its own approval\b"]]),
+}
+RECORD_SUBMISSION = {  # the submission (2026-12-12): each requirement's patterns all on one RECORD line
+    "record.submission-approval": ("the submission's approval: one final Validate and Scan, the listing review, one "
+                                   "submission and read-only checks, and what it did not cover",
+                                   [[r"\*\*Approval and scope \(2026-12-12\)\.\*\*", r"\bcombined task\b",
+                                     r"\bone final Validate and Scan\b", r"\bthe submission of this repository once\b",
+                                     r"\bread-only checks\b", r"\bnot cover a resubmission or a second submission\b",
+                                     r"\bGitHub App\b", r"\bunexpected legal, account or permission acknowledgement\b",
+                                     r"\bforum post or announcement\b"]]),
+    "record.submission-revision": ("the final revision 211889a with the template unchanged since the G11 merge, read "
+                                   "by the scan after the merge",
+                                   [[r"^- \*\*Final revision\.\*\*", r"`211889aaff86f18e913b29572ca095f89521cddb`",
+                                     r"`8a198da4bacda96cfc51078352cfceddaa9d09488cf584f3c42789e876ca6d87`",
+                                     r"\bafter that merge\b", r"\bunchanged after the submission\b"]]),
+    "record.submission-checks": ("the final Validate's four checks and Scan's seven, without warnings, errors or "
+                                 "duplicates, and no Config entry shown",
+                                 [[r"^- \*\*Validate and Scan\.\*\*", r"\bValidate passed its four checks\b",
+                                   r"\bScan passed all seven checks\b", r"\bno warnings, errors or duplicates\b",
+                                   r"\bpullable\b", r"`Tools:Utilities`", r"\bno Config entry\b"]]),
+    "record.submission-listing-review": ("the icons, blocked in the wizard, byte-identical through the catalog's "
+                                         "proxy; the links; no duplicate",
+                                         [[r"^- \*\*Listing review\.\*\*", r"\bContent-Security-Policy\b",
+                                           r"\bbyte-identical\b", r"\blinks all answered\b",
+                                           r"\bno duplicate\b"]]),
+    "record.submission-made": ("the submission: step 4 of 5 without a 2FA acknowledgement or new agreement, one click, "
+                               "submission 1133 auto_approved",
+                               [[r"^- \*\*Submission\.\*\*", r"\bstep 4 of 5\b", r"\bno 2FA acknowledgement\b",
+                                 r"\bno checkbox or new agreement\b", r"\bclicked once\b", r"\bsubmission 1133\b",
+                                 r"`auto_approved`"]]),
+    "record.submission-after": ("exactly one entry in My submissions, no app visible yet, no issue",
+                                [[r"^- \*\*Afterwards\.\*\*", r"\bexactly one entry\b",
+                                  r"\bno app visible in Community Applications yet\b", r"\bno issue\b"]]),
+    "record.submission-limits": ("not yet listed, the catalog build not awaited, moderation unknown, the feed's "
+                                 "handling unconfirmed, nothing resubmitted",
+                                 [[r"^- \*\*Status and limits\.\*\*", r"\bnot yet listed\b",
+                                   r"\bdid not wait for\b", r"\bnot known\b", r"\bunconfirmed\b",
+                                   r"\bNothing was resubmitted\b"]]),
 }
 EMPTY_SHADOW = re.compile(  # the wrong precedence: an empty variable over a configured file
     r"\bempty\b[^.]*?\b(shadow|override|take precedence over|win over)s?\b", re.I)
@@ -1132,7 +1189,8 @@ def check_readme(report, readme):
 
 def check_record(report, record):
     """The maintainer record: what the README used to hold (Phase B's secret precedence and the PostArgs caveat, Phase
-    C's result and the portal review, 2026-12-09), G11's record, Phase D's and Phase E's (2026-12-12)."""
+    C's result and the portal review, 2026-12-09), G11's record, Phase D's, Phase E's and the submission's
+    (2026-12-12)."""
     lines = record.splitlines()
     missing = [label for label, pattern in RECORD_FACTS.items() if not re.search(pattern, record)]
     report.check("record.facts", not missing, f"{RECORD} does not say: {', '.join(missing)}")
@@ -1145,14 +1203,15 @@ def check_record(report, record):
                  f"{RECORD} does not keep the PostArgs caveat: proven at runtime and on Unraid 7.4.1, not shown by "
                  "the portal's Validate and Scan, its handling in the feed unconfirmed")
     for check, (label, requirements) in (list(RECORD_STATUS.items()) + list(RECORD_G11.items())
-                                         + list(RECORD_PHASE_D.items()) + list(RECORD_PHASE_E.items())):
+                                         + list(RECORD_PHASE_D.items()) + list(RECORD_PHASE_E.items())
+                                         + list(RECORD_SUBMISSION.items())):
         report.check(check, all(any(all(re.search(p, line) for p in patterns) for line in lines)
                                 for patterns in requirements), f"{RECORD} does not say {label}")
 
 
 def check_status_claims(report, name, text):
-    """In the README and the record: none of the status Phase C, the portal review, G11, Phase D and Phase E
-    superseded, no claim they deny, and no claim that the portal accepts PostArgs."""
+    """In the README and the record: none of the status Phase C, the portal review, G11, Phases D and E and the
+    submission superseded, no claim they deny, and no claim that the portal accepts PostArgs."""
     for check, (label, pattern) in RECORD_STALE.items():
         stale = [m.group(0) for s in sentences(text) for m in pattern.finditer(s)]
         report.check(check, not stale, f"{name} still says {label}: {stale[:1]}")
@@ -1199,7 +1258,8 @@ def main():
         if not ok:
             print(f"FAIL {name}: {problem}")
     failed = sorted({name for name, _, _ in report.failures()})
-    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11, Phases D and E): "
+    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11, Phases D and E, the "
+          f"submission): "
           f"{len(names)} "
           f"checks ({len(report.results)} assertions), "
           f"{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
