@@ -8,13 +8,13 @@ The Unraid Community Applications template for Campertron (<https://github.com/S
 - `ca_profile.xml`: the repository profile (root, non-empty `<Profile>`).
 - `icon.svg`, `images/campertron.png`: Campertron's approved icon, copied and rendered only by `tools/render-icon.py`.
 - `README.md`: the users' guide only (installation, defaults, first start, notes, updates, support). Keep validation history, evidence and maintenance detail out of it; `tools/validate.py` refuses them there.
-- `docs/maintainers.md`: the maintainer record: Phases A to C, the portal review, the GitHub App, the secrets' precedence, the PostArgs caveat, the icons' provenance, G11, and the gates still ahead.
+- `docs/maintainers.md`: the maintainer record: Phases A to C, the portal review, the GitHub App, the secrets' precedence, the PostArgs caveat, the icons' provenance, G11 and its installation on Unraid, and the gates still ahead.
 - `LICENSE` (MIT).
 - `tools/validate.py`: static validation: Phase A's checks, Phase B's findings, the Phase C and portal status, G11's optional Beam port, the README's users' guide and the record; `.github/workflows/validate.yml` runs it.
 - The milestone's plan, decisions (UCA-D1 to UCA-D8) and gates are kept in Campertron's `docs/ai-context/unraid-ca-plan.md`. That file is the authority; don't duplicate it here.
 
 ## Current scope
-- Phases A, B and C and the portal's Validate and Scan passed, as `docs/maintainers.md` records. G11 (2026-12-12) added the optional Beam receiving port, and the portal's Validate and Scan passed on it the same day; the G11 template is still to be installed on Unraid. Phases D and E are pending. The template has not been submitted to Community Applications and is not listed there.
+- Phases A, B and C and the portal's Validate and Scan passed, as `docs/maintainers.md` records. G11 (2026-12-12) added the optional Beam receiving port; the portal's Validate and Scan and a private-template installation on Unraid 7.4.1 passed on it the same day. Phases D and E are pending. The template has not been submitted to Community Applications and is not listed there.
 - Run `python3 -I tools/validate.py` before every commit; it must pass. Every change reaches `main` through a branch and a pull request.
 
 ## Phase B: local runtime tests (2026-12-09)
@@ -39,6 +39,7 @@ The Unraid Community Applications template for Campertron (<https://github.com/S
 - A port mapping makes a receiver reachable; Campertron listens on 8791 only while a receiver waits for its one transfer. Never describe the mapping as starting a receiver, and never give router-forwarding advice.
 - The image is `0.6.1`, index `sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8`, revision `72b4f3d6842d369ffdcd3ca5c4ce86cb5c614c1e`; the template keeps `:latest`. G11's approval covered pulling and running it once, contained, for this change only.
 - With its own approval, the portal's Validate (four checks) and Scan (seven) passed on the G11 template at `main` `2af8030` on 2026-12-12, with no warnings, errors or duplicates; the review stopped at step 3 of 5, nothing was submitted, and the GitHub App was unchanged. The response still carries no Config entry, so it shows nothing about the Beam port itself.
+- With its own approval, the G11 template was installed as a private user template on an Unraid 7.4.1 server on 2026-12-12, then removed with everything it created, the pulled image included. With the Beam entry, Unraid generated `-p '8790:8790/tcp' -p '8791:8791/tcp'` and the mapping carried another computer's connection to a temporary test listener on the container's 8791; with Remove, only `-p '8790:8790/tcp'`, and 8791 stayed refused from another computer even with that listener; with the field cleared, Unraid still published 8791 from the `Default`. The image was 0.6.1 at revision `72b4f3d`, and the container ran as UID 99 and GID 100. No setup, sign-in, search, Monitoring, Beam receiver or Beam transfer ran: those belong to Phases D and E.
 
 ## Each needs the maintainer's separate, explicit approval
 Pulling or running the image again; anything on an Unraid server, including Phases D and E, another private template or Developer Mode; the Community Applications portal (sign-in, Validate, Scan, Continue to Submit); any change to the Unraid Community Apps GitHub App; the submission; a forum post; any repository setting, ruleset or branch protection; releases, Pages, packages, secrets or variables; any change to Campertron or its image. Never publish an image from here: the image is Campertron's.
