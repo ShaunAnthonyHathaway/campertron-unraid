@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Static validation of the Campertron Unraid Community Applications template repository: Phase A's checks, Phase
-B's findings, the Phase C and portal status, and G11's optional Beam receiving port.
+B's findings, the Phase C and portal status, G11's optional Beam receiving port and Phase D's record.
 
 It checks the repository's files, the template's and the profile's fields and safety boundaries, the icons' identity,
 and the facts the documents state. The README is the users' guide: it must give the installation, the defaults, the
-first start, the Beam, network, backup and ownership guidance, and no internal validation detail. docs/maintainers.md
-is the maintainer record: Phase B's folder-ownership condition, the secrets' precedence, the PostArgs caveat, Phase C's
-result on the tested Unraid 7.4.1 server, the portal's Validate and Scan, the GitHub App the portal requires, G11 and
-what is still pending. The Overview must be the maintainer's approved concise catalog text, word for word, and the
-Beam port's description G11's approved text. The `-p` arguments are derived with Unraid's own rules (an empty field
-takes its Default; only a removed entry publishes nothing). It reads files only: standard library only, no network, no
-Docker, no Unraid and no Community Applications portal. Run from anywhere:
+first start, the Beam, network, backup and ownership guidance, and no internal validation detail. docs/maintainers.md is
+the maintainer record: Phase B's folder-ownership condition, the secrets' precedence, the PostArgs caveat, Phase C's
+result on the tested Unraid 7.4.1 server, the portal's Validate and Scan, the GitHub App the portal requires, G11, Phase
+D's operational validation on that server and what is still pending. The Overview must be the maintainer's approved
+concise catalog text, word for word, and the Beam port's description G11's approved text. The `-p` arguments are derived
+with Unraid's own rules (an empty field takes its Default; only a removed entry publishes nothing). It reads files only:
+standard library only, no network, no Docker, no Unraid and no Community Applications portal. Run from anywhere:
     python3 -I tools/validate.py [--root PATH]
 Exit 0 when every check passes, 1 otherwise; each line names its check.
 """
@@ -286,10 +286,12 @@ def sentence_re(pattern, flags=0):
 
 
 LATER_CLAIMS = {  # each its own named check
-    # supersedes docs.no-phase-c-claim: Phase C passed (2026-12-09); Phase D and later gates have not
-    "docs.no-later-phase-claim": ("Phase D or a later gate passed", sentence_re(
-        r"\bPhases? [D-G]\b(?: and [D-G]\b)?[^.]*\b(passed|passes|succeeded|complete|completed|done|verified|proven"
-        r"|finished)\b|\b(passed|completed|finished|succeeded)\s+(the\s+)?Phases? [D-G]\b", re.I)),
+    # supersedes docs.no-phase-c-claim: Phase C passed (2026-12-09) and Phase D (2026-12-12); Phase E and later gates
+    # have not, nor have "Phases D and E" together
+    "docs.no-later-phase-claim": ("Phase E or a later gate passed", sentence_re(
+        r"\b(Phases? [E-G]|Phases D and [E-G])\b(?: and [E-G]\b)?[^.]*\b(passed|passes|succeeded|complete|completed"
+        r"|done|verified|proven|finished)\b|\b(passed|completed|finished|succeeded)\s+(the\s+)?(Phases? [E-G]"
+        r"|Phases D and [E-G])\b", re.I)),
     "docs.no-fuse-claim": ("FUSE tested or working", re.compile(
         r"\bFUSE\b[^.]*\b(passed|tested|works|worked|verified|proven|compatible|supported|safe|confirmed)\b"
         r"|\b(tested|verified|proven|works|worked)\b[^.]*\bFUSE\b", re.I)),
@@ -323,13 +325,24 @@ LATER_CLAIMS = {  # each its own named check
         r"|\bAll repositories\b|\bContents: (write|read and write|admin)\b|\bIssues: (read|admin|none)\b(?! and write)"
         r"|\b(app|It)\b[^.]*\b(created|opened|filed|posted)\b[^.]*\b(an|one|a|two|\d+|some|several) issues?\b")),
 }
-# Phase C, scoped to the tested server: what it did not run must not be claimed in a sentence about Unraid or Phase C
-UNRAID_SCOPE = sentence_re(r"\bPhase C\b|\bUnraid\b")
+# Phase C, scoped to the tested server: what it did not run must not be claimed in a sentence about Phase C; since Phase
+# D (2026-12-12) ran the setup, sign-in, a search, Monitoring, Export and Import there, a sentence about Unraid must not
+# claim only what neither ran: a refresh, an image update, a reinstallation or the saved template's behavior (Phase E)
+PHASE_C_SCOPE = sentence_re(r"\bPhase C\b")
+UNRAID_SCOPE = sentence_re(r"\bUnraid\b")
 UNRUN_SUBJECTS = (r"(setup|set-up|sign[- ]?in|signed in|search(es)?|Monitoring|refresh\w*|Export|Import"
                   r"|image updates?|reinstall\w*|saved[- ]template\w*)")
-UNRUN_CLAIM = sentence_re(  # lazy: a claim is judged with its nearest subject, so a later negation cannot hide it
-    rf"\b{UNRUN_SUBJECTS}\b[^.]*\b(passed|succeeded|completed|worked|verified|proven|done|tested|successful(ly)?)\b"
-    rf"|\b(completed|finished|tested|verified|passed|ran)\b[^.]*\b{UNRUN_SUBJECTS}\b", re.I)
+UNRUN_ON_UNRAID = r"(refresh\w*|image updates?|reinstall\w*|saved[- ]template\w*)"
+
+
+def unrun_claim(subjects):
+    """Lazy: a claim is judged with its nearest subject, so a later negation cannot hide it."""
+    return sentence_re(
+        rf"\b{subjects}\b[^.]*\b(passed|succeeded|completed|worked|verified|proven|done|tested|successful(ly)?)\b"
+        rf"|\b(completed|finished|tested|verified|passed|ran)\b[^.]*\b{subjects}\b", re.I)
+
+
+UNRUN_CLAIM, UNRUN_CLAIM_UNRAID = unrun_claim(UNRUN_SUBJECTS), unrun_claim(UNRUN_ON_UNRAID)
 RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requirement's patterns all on one RECORD line
     "record.status-a-b-passed": ("that Phase A's static validation and Phase B's contained runtime testing passed",
                                  [[r"\bPhase A\b", r"\bstatic validation\b", r"\bpassed\b"],
@@ -337,8 +350,15 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
     "record.phase-c-passed": ("that Phase C's private-template testing passed on the tested Unraid 7.4.1 server",
                               [[r"\bPhase C\b", r"\bprivate-template testing\b", r"\bUnraid 7\.4\.1\b",
                                 r"\bpassed\b"]]),
-    "record.phases-d-e-pending": ("that Phases D and E are still pending",
-                                  [[r"\bPhases D and E\b[^.]*\bpending\b"]]),
+    # Phase D (2026-12-12): passed within its approved scope, the installation kept; Phase E still pending
+    "record.phase-d-passed": ("that Phase D passed on the Unraid 7.4.1 server within its approved scope, without a "
+                              "refresh, and the installation was kept",
+                              [[r"^- \*\*Phase D\*\*", r"\bUnraid 7\.4\.1\b", r"\bpassed on 2026-12-12 within its "
+                                r"approved scope\b", r"\bno campground-data refresh\b",
+                                r"\bleft installed and running\b"]]),
+    "record.phase-e-pending": ("that Phase E is still pending, and the submission comes only after it",
+                               [[r"^- \*\*Phase E\*\*", r"\bis still pending\b",
+                                 r"\bsubmission comes only after it\b"]]),
     "record.fresh-ownership": ("the fresh folders on the tested Unraid 7.4.1 server: a root:root parent, the config "
                                "and cache folders UID 99 and GID 100, all mode 0755",
                                [[r"\bOn the tested Unraid 7\.4\.1 server\b", r"\bfresh\b",
@@ -377,8 +397,8 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
                                    [[r"\b2FA acknowledgement\b", r"\bstep 3 of 5\b",
                                      r"\b(none has been|not (yet )?been) given\b"]]),
 }
-RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run and the G11 installation on Unraid:
-    # none may come back, in the README or the RECORD
+RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run, the G11 installation on Unraid and
+    # Phase D: none may come back, in the README or the RECORD
     "record.no-phase-c-pending": ("Phase C pending", sentence_re(
         r"\bPhase C\b[^.]*\b(pending|not yet|later|to come|still to)\b|\(Phase C( and later)?\)")),
     "record.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
@@ -395,6 +415,12 @@ RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run
     "record.no-g11-portal-pending": ("the portal's Validate and Scan still to run on the G11 template", sentence_re(
         r"\b(Validate|Scan)\b[^.]*\b(are|is) (still )?to (run|be run)( again)?\b[^.]*\bG11\b"
         r"|\bG11\b[^.]*\b(Validate|Scan)\b[^.]*\b(are|is) (still )?to (run|be run)\b|\brun again on the G11 template\b")),
+    # Phase D (2026-12-12): ran, with a Beam receive through the template's port from another computer
+    "record.no-phase-d-pending": ("Phase D still pending, or receiving by Beam through the template's port untested",
+                                  sentence_re(
+        r"\bPhase D\b (is|are|stays?|remains?) (still )?(pending|to come|ahead)\b"
+        r"|\bPhases D and E\b[^.]*\b(pending|ahead|restarted from a fresh installation)\b"
+        r"|\b[Rr]eceiving by Beam\b[^.]*\b(still|yet) untested\b")),
     "record.no-g11-unraid-pending": ("the G11 template still to be installed on Unraid", sentence_re(
         r"\bG11 template\b[^.]*\b(is|are) (still |yet )?to be installed\b|\b(still|yet) to be installed on (an )?Unraid\b"
         r"|\bG11 template installed as a private template on Unraid\b|\bG11 template\b[^.]*\bnot (yet )?(been )?installed\b")),
@@ -412,8 +438,10 @@ RECORD_FACTS = {  # moved from the README with G11, unchanged
     "not submitted": r"not (yet )?(been )?submitted to Community Applications",
     "not listed": r"\bnot listed\b",
     "Phase B's local runtime testing": r"\bPhase B\b[^\n]*\blocal Docker host\b[^\n]*\bnot on Unraid\b",
-    # Phase C and the portal review superseded "Unraid testing pending" and "Validate and Scan not run": RECORD_STATUS
-    "FUSE not tested": r"\bFUSE\b[^\n]*\bnot tested\b",
+    # Phase C and the portal review superseded "Unraid testing pending" and "Validate and Scan not run": RECORD_STATUS.
+    # Phase D ran the database and the Monitoring lock on the FUSE path, not a refresh (docs.no-fuse-claim still
+    # refuses a general claim about FUSE)
+    "a refresh on FUSE not tested": r"\brefresh\b[^\n]*\bFUSE\b[^\n]*\bnot tested\b",
     "the moving latest tag": r"moving `latest` tag",
     "two separate mechanisms": r"two separate mechanisms",
     "the digest comparison": r"compares the installed image's digest with `latest`",
@@ -469,10 +497,61 @@ RECORD_G11 = {  # G11 (2026-12-12): each requirement's patterns all on one RECOR
                            [r"^- \*\*Cleanup\.\*\*", r"\bwith its image\b", r"\bmatched the starting state\b"],
                            [r"^- \*\*Limits\.\*\*", r"\bdid not complete the setup or sign in\b",
                             r"\bno Beam receiver and no Beam transfer\b", r"\bPhases D and E\b"]]),
-    "record.g11-pending": ("that Phases D and E, a last Validate and Scan and the submission are still ahead",
-                           [[r"\bValidate and Scan once more after the last template commit\b"],
-                            [r"\bPhases D and E, restarted from a fresh installation\b", r"\bBeam receive\b",
-                             r"\bBeam send\b"]]),
+}
+RECORD_PHASE_D = {  # Phase D on Unraid 7.4.1 (2026-12-12): each requirement's patterns all on one RECORD line
+    "record.phase-d-approval": ("Phase D's approval, the template at b3f7c7e, and the installation kept for the "
+                                "maintainer's use",
+                                [[r"\*\*Approval and scope \(2026-12-12\)\.\*\*", r"\bseparate approval\b",
+                                  r"`b3f7c7ecc811d09448e04b366ec7dc9ae3868716`",
+                                  r"`8a198da4bacda96cfc51078352cfceddaa9d09488cf584f3c42789e876ca6d87`",
+                                  r"\bwithout Developer Mode\b", r"\bstay installed and running\b",
+                                  r"\bno campground-data refresh\b"]]),
+    "record.phase-d-installation": ("the installation: both ports, the 0.6.1 image, UID 99 and GID 100, no repair",
+                                    [[r"^- \*\*Installation\.\*\*", r"`-p '8790:8790/tcp' -p '8791:8791/tcp'`",
+                                      r"sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8",
+                                      r"`72b4f3d6842d369ffdcd3ca5c4ce86cb5c614c1e`", r"\bUID 99 and GID 100\b",
+                                      r"\bnot privileged\b", r"\bwithout any ownership repair\b"]]),
+    "record.phase-d-setup": ("the setup by the maintainer, and their own tests as their report",
+                             [[r"^- \*\*Setup and sign-in\.\*\*", r"\bnever seen or recorded\b",
+                               r"\breported that both passed\b", r"\bnot what the other computer showed\b"]]),
+    "record.phase-d-sqlite": ("the database prepared and checked on the FUSE appdata path",
+                              [[r"^- \*\*Database and SQLite on the FUSE appdata path\.\*\*", r"\bFUSE mount\b",
+                                r"\bWAL\b", r"`integrity_check`"]]),
+    "record.phase-d-search": ("a search saved, reloaded and run",
+                              [[r"^- \*\*Search\.\*\*", r"\bafter a reload\b", r"\b393 openings\b"]]),
+    "record.phase-d-beam-receive": ("a Beam receive from another computer through host port 8791",
+                                    [[r"^- \*\*Beam receive through host port 8791\.\*\*",
+                                      r"\banother computer\b", r"\bno Docker-internal address\b",
+                                      r"\bnothing was written before the confirmation\b", r"\bone transfer\b"]]),
+    "record.phase-d-export-import": ("Export, damaged and stale packages refused, and Import",
+                                     [[r"^- \*\*Export and Import\.\*\*", r"\brefused as damaged\b",
+                                       r"\bNothing was imported\b", r"\bbackup set\b"]]),
+    "record.phase-d-monitoring": ("Monitoring to a loopback sink, its lock through FUSE, a second monitor refused",
+                                  [[r"^- \*\*Monitoring and its lock\.\*\*", r"\bloopback ntfy sink\b",
+                                    r"\bno email and no real ntfy server\b", r"\bthrough the FUSE mount\b",
+                                    r"\balready monitoring this settings folder\b", r"\bStop released the lock\b"]]),
+    "record.phase-d-beam-send": ("a Beam send from the installation through a published host port",
+                                 [[r"^- \*\*Beam send from Unraid\.\*\*", r"\bhost port 18791\b",
+                                   r"\bnever a container address\b", r"\bmaintainer typed the pairing codes\b"]]),
+    "record.phase-d-port": ("the changed Beam host port: 9791 published, 8791 refused, then 8791 restored",
+                            [[r"^- \*\*Changed Beam host port\.\*\*", r"`-p '9791:8791/tcp'`",
+                              r"\bCould not connect to the receiver\b", r"\bEdit restored 8791\b"]]),
+    "record.phase-d-final": ("the test data removed and Campertron kept installed and running with the defaults",
+                             [[r"^- \*\*Test data and the final state\.\*\*", r"\bstays installed and running\b",
+                               r"\bhost ports 8790 and 8791\b", r"`/mnt/user/appdata/campertron/config`",
+                               r"\bmatched the starting state\b",
+                               r"\bno test container, listener, process or shell\b"]]),
+    "record.phase-d-limits": ("Phase D's limits: the maintainer's report, no refresh, a loopback sink, Phase E's part",
+                              [[r"^- \*\*Limits\.\*\*", r"\btheir own report\b", r"\bNo campground-data refresh ran\b",
+                                r"\bloopback sink\b", r"\bbelong to Phase E\b"]]),
+    # the gates still ahead (G11's record.g11-pending until Phase D): Phase E, which must keep a usable installation,
+    # then a last Validate and Scan and the submission
+    "record.gates-pending": ("that Phase E, accounting for the kept installation, a last Validate and Scan and the "
+                             "submission are still ahead",
+                             [[r"\bValidate and Scan once more after the last template commit\b"],
+                              [r"^1\. Phase E, the lifecycle on Unraid 7\.4\.1\b",
+                               r"\bkeeps Campertron installed and running\b", r"\bmust account for that installation\b",
+                               r"\bseparate test installation\b", r"\bbacked up\b", r"\busable Campertron\b"]]),
 }
 EMPTY_SHADOW = re.compile(  # the wrong precedence: an empty variable over a configured file
     r"\bempty\b[^.]*?\b(shadow|override|take precedence over|win over)s?\b", re.I)
@@ -895,10 +974,12 @@ def check_documents(report, texts):
         hit = CACHE_ONLY_REFRESH.search(texts.get(name, ""))
         report.check("docs.cache-not-only-refresh", not hit,
                      f"{name} describes the Cache folder as only a refresh's data: {hit.group(0) if hit else ''!r}")
-        wrong = [c for s in sentences(text) if UNRAID_SCOPE.search(s) for c in claimed(UNRUN_CLAIM, s)]
+        wrong = ([c for s in sentences(text) if PHASE_C_SCOPE.search(s) for c in claimed(UNRUN_CLAIM, s)]
+                 + [c for s in sentences(text) if UNRAID_SCOPE.search(s) for c in claimed(UNRUN_CLAIM_UNRAID, s)])
         report.check("docs.no-untested-claims", not wrong,
-                     f"{name} claims on Unraid what Phase C did not run (setup, sign-in, a search, Monitoring, a "
-                     f"refresh, Export, Import, an update, a reinstallation or a saved template): {wrong[:1]}")
+                     f"{name} claims for Phase C what it did not run (setup, sign-in, a search, Monitoring, a refresh, "
+                     f"Export, Import, an update, a reinstallation or a saved template), or on Unraid what Phase D did "
+                     f"not run (a refresh, an image update, a reinstallation or the saved template): {wrong[:1]}")
         for check, (label, pattern) in BEAM_MISCLAIMS.items():
             wrong = [c for s in sentences(text) for c in claimed(pattern, s)]
             report.check(check, not wrong, f"{name} gives {label}: {wrong[:1]}")
@@ -970,7 +1051,7 @@ def check_readme(report, readme):
 
 def check_record(report, record):
     """The maintainer record: what the README used to hold (Phase B's secret precedence and the PostArgs caveat, Phase
-    C's result and the portal review, 2026-12-09) and G11's record (2026-12-12)."""
+    C's result and the portal review, 2026-12-09), G11's record and Phase D's (2026-12-12)."""
     lines = record.splitlines()
     missing = [label for label, pattern in RECORD_FACTS.items() if not re.search(pattern, record)]
     report.check("record.facts", not missing, f"{RECORD} does not say: {', '.join(missing)}")
@@ -982,14 +1063,15 @@ def check_record(report, record):
     report.check("record.postargs-caveat", any(all(re.search(p, line) for p in caveat) for line in lines),
                  f"{RECORD} does not keep the PostArgs caveat: proven at runtime and on Unraid 7.4.1, not shown by "
                  "the portal's Validate and Scan, its handling in the feed unconfirmed")
-    for check, (label, requirements) in list(RECORD_STATUS.items()) + list(RECORD_G11.items()):
+    for check, (label, requirements) in (list(RECORD_STATUS.items()) + list(RECORD_G11.items())
+                                         + list(RECORD_PHASE_D.items())):
         report.check(check, all(any(all(re.search(p, line) for p in patterns) for line in lines)
                                 for patterns in requirements), f"{RECORD} does not say {label}")
 
 
 def check_status_claims(report, name, text):
-    """In the README and the record: none of the status Phase C and the portal review superseded, no claim they
-    deny, and no claim that the portal accepts PostArgs."""
+    """In the README and the record: none of the status Phase C, the portal review, G11 and Phase D superseded, no
+    claim they deny, and no claim that the portal accepts PostArgs."""
     for check, (label, pattern) in RECORD_STALE.items():
         stale = [m.group(0) for s in sentences(text) for m in pattern.finditer(s)]
         report.check(check, not stale, f"{name} still says {label}: {stale[:1]}")
@@ -1036,8 +1118,8 @@ def main():
         if not ok:
             print(f"FAIL {name}: {problem}")
     failed = sorted({name for name, _, _ in report.failures()})
-    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11): {len(names)} checks "
-          f"({len(report.results)} assertions), "
+    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11, Phase D): {len(names)} "
+          f"checks ({len(report.results)} assertions), "
           f"{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     return 1 if failed else 0
 
