@@ -7,12 +7,14 @@ The Unraid Community Applications template for Campertron (<https://github.com/S
 - `templates/campertron.xml`: the one Docker template.
 - `ca_profile.xml`: the repository profile (root, non-empty `<Profile>`).
 - `icon.svg`, `images/campertron.png`: Campertron's approved icon, copied and rendered only by `tools/render-icon.py`.
-- `README.md`, `LICENSE` (MIT).
-- `tools/validate.py`: static validation: Phase A's checks, Phase B's findings, and the Phase C and portal status the README records; `.github/workflows/validate.yml` runs it.
+- `README.md`: the users' guide only (installation, defaults, first start, notes, updates, support). Keep validation history, evidence and maintenance detail out of it; `tools/validate.py` refuses them there.
+- `docs/maintainers.md`: the maintainer record: Phases A to C, the portal review, the GitHub App, the secrets' precedence, the PostArgs caveat, the icons' provenance, G11, and the gates still ahead.
+- `LICENSE` (MIT).
+- `tools/validate.py`: static validation: Phase A's checks, Phase B's findings, the Phase C and portal status, G11's optional Beam port, the README's users' guide and the record; `.github/workflows/validate.yml` runs it.
 - The milestone's plan, decisions (UCA-D1 to UCA-D8) and gates are kept in Campertron's `docs/ai-context/unraid-ca-plan.md`. That file is the authority; don't duplicate it here.
 
 ## Current scope
-- Phases A, B and C and the portal's Validate and Scan passed, as the README's Status and For maintainers sections record. Phases D and E are pending. The template has not been submitted to Community Applications and is not listed there.
+- Phases A, B and C and the portal's Validate and Scan passed, as `docs/maintainers.md` records. G11 (2026-12-12) added the optional Beam receiving port; the G11 template is still to be installed on Unraid, and Validate and Scan are to run again on it. Phases D and E are pending. The template has not been submitted to Community Applications and is not listed there.
 - Run `python3 -I tools/validate.py` before every commit; it must pass. Every change reaches `main` through a branch and a pull request.
 
 ## Phase B: local runtime tests (2026-12-09)
@@ -30,6 +32,13 @@ The Unraid Community Applications template for Campertron (<https://github.com/S
 - The portal requires the GitHub App "Unraid Community Apps" (organization `unraid`), installed only for this repository with Contents: read and Issues: write. Never uninstall it, widen its repositories or permissions, or otherwise change it without the maintainer's approval. No 2FA acknowledgement has been given yet; never open Submit just to look for it.
 - The evidence is kept outside this repository. Campertron's record §GM is owed the account and is never written from here.
 
+## G11: optional Beam receiving port (2026-12-12)
+- The maintainer's decision: the Beam port is optional, never a required installation setting. It supersedes D188's required "Beam receive port" in Campertron's plan, whose correction belongs to Campertron's own records (its next record, §HF, also owes PR #255's completion) and is never made from here.
+- The entry: "Beam receiving", Port, Target 8791, Default 8791, tcp, Display always, Required false, Mask false. Its description is the maintainer's approved text, word for word; `tools/validate.py` pins it. The Overview and every other default are unchanged.
+- Unraid's rules (its WebGUI source): `Required` false only drops the field's `required` mark; a blank field takes the `Default`, so it still publishes 8791; only Remove leaves the mapping out. Never document a blank field as disabling Beam, never hide the entry (`Display` advanced) while it is published, and never empty its `Default` (Docker would pick a random host port).
+- A port mapping makes a receiver reachable; Campertron listens on 8791 only while a receiver waits for its one transfer. Never describe the mapping as starting a receiver, and never give router-forwarding advice.
+- The image is `0.6.1`, index `sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8`, revision `72b4f3d6842d369ffdcd3ca5c4ce86cb5c614c1e`; the template keeps `:latest`. G11's approval covered pulling and running it once, contained, for this change only.
+
 ## Each needs the maintainer's separate, explicit approval
 Pulling or running the image again; anything on an Unraid server, including Phases D and E, another private template or Developer Mode; the Community Applications portal (sign-in, Validate, Scan, Continue to Submit); any change to the Unraid Community Apps GitHub App; the submission; a forum post; any repository setting, ruleset or branch protection; releases, Pages, packages, secrets or variables; any change to Campertron or its image. Never publish an image from here: the image is Campertron's.
 
@@ -37,8 +46,8 @@ Pulling or running the image again; anything on an Unraid server, including Phas
 - An installed container keeps its own saved template. A change here reaches only new installations, so every default must be right before the submission.
 - Image updates are separate: Unraid compares the installed image's digest with `latest`'s when it checks for updates, and recreates the container from the saved template.
 - The source category is `Tools:Utilities`; the Community Applications feed shows it normalized as `Tools-Utilities`.
-- The Overview is the maintainer's approved concise catalog text, five sentences that `tools/validate.py` requires word for word. Keep operational guidance (first start, UID 99 and GID 100, folder ownership and its correction, the Cache folder, Beam, secrets, PostArgs, updates) in the Config descriptions and the README, never in the Overview.
-- No secret variables, no Beam port, no host networking, no privileged mode, no Docker socket, no broad host mount, no fixed pool path.
+- The Overview is the maintainer's approved concise catalog text, five sentences that `tools/validate.py` requires word for word. Keep operational guidance (first start, UID 99 and GID 100, folder ownership and its correction, the Cache folder, Beam, secrets, updates) in the Config descriptions and the README, never in the Overview.
+- No secret variables, no port beyond TCP 8790 (required) and TCP 8791 (optional), no host networking, no privileged mode, no Docker socket, no broad host mount, no fixed pool path.
 - Secret precedence, as Phase B ran it: a configured `smtpPasswordFile` or `tokenFile` is read before `CAMPERTRON_EMAIL_PASSWORD` or `CAMPERTRON_NTFY_TOKEN`, so an empty variable does not shadow it. Without a configured file, an empty `CAMPERTRON_EMAIL_PASSWORD` prevents the fallback to `smtpPassword`, and an empty `CAMPERTRON_NTFY_TOKEN` replaces the normal no-token state. Both refuse the test and stop Monitoring from starting, which is one reason the template defines no secret variable.
 - Campertron's `docs/ai-context/unraid-ca-plan.md` states that precedence wrongly. Its correction is owed to Campertron's next records pull request (record §GM) and is never made from here.
 - Each Config element's text equals its `Default` attribute: Unraid's current WebGUI source reads the element's text, Phase C's installation used it, and `tools/validate.py` keeps the two equal. The portal's review does not show the Config entries.
