@@ -286,12 +286,12 @@ def sentence_re(pattern, flags=0):
 
 
 LATER_CLAIMS = {  # each its own named check
-    # supersedes docs.no-phase-c-claim: Phase C passed (2026-12-09) and Phase D (2026-12-12); Phase E and later gates
-    # have not, nor have "Phases D and E" together
-    "docs.no-later-phase-claim": ("Phase E or a later gate passed", sentence_re(
-        r"\b(Phases? [E-G]|Phases D and [E-G])\b(?: and [E-G]\b)?[^.]*\b(passed|passes|succeeded|complete|completed"
-        r"|done|verified|proven|finished)\b|\b(passed|completed|finished|succeeded)\s+(the\s+)?(Phases? [E-G]"
-        r"|Phases D and [E-G])\b", re.I)),
+    # supersedes docs.no-phase-c-claim: Phase C passed (2026-12-09), Phases D and E (2026-12-12); Phase F, the last
+    # Validate and Scan, and Phase G, the submission (the names of Campertron's plan), have not
+    "docs.no-later-phase-claim": ("Phase F or G passed", sentence_re(
+        r"\b(Phases? [FG]|Phases [A-E] and [FG])\b(?: and [FG]\b)?[^.]*\b(passed|passes|succeeded|complete|completed"
+        r"|done|verified|proven|finished)\b|\b(passed|completed|finished|succeeded)\s+(the\s+)?(Phases? [FG]"
+        r"|Phases [A-E] and [FG])\b", re.I)),
     "docs.no-fuse-claim": ("FUSE tested or working", re.compile(
         r"\bFUSE\b[^.]*\b(passed|tested|works|worked|verified|proven|compatible|supported|safe|confirmed)\b"
         r"|\b(tested|verified|proven|works|worked)\b[^.]*\bFUSE\b", re.I)),
@@ -325,20 +325,22 @@ LATER_CLAIMS = {  # each its own named check
         r"|\bAll repositories\b|\bContents: (write|read and write|admin)\b|\bIssues: (read|admin|none)\b(?! and write)"
         r"|\b(app|It)\b[^.]*\b(created|opened|filed|posted)\b[^.]*\b(an|one|a|two|\d+|some|several) issues?\b")),
 }
-# Phase C, scoped to the tested server: what it did not run must not be claimed in a sentence about Phase C; since Phase
-# D (2026-12-12) ran the setup, sign-in, a search, Monitoring, Export and Import there, a sentence about Unraid must not
-# claim only what neither ran: a refresh, an image update, a reinstallation or the saved template's behavior (Phase E)
+# Phase C, scoped to the tested server: what it did not run must not be claimed in a sentence about Phase C. Since
+# Phase D (2026-12-12) ran the setup, sign-in, a search, Monitoring, Export and Import there, and Phase E (2026-12-12)
+# an image update, a reinstallation and the saved template's behavior, a sentence about Unraid must not claim only
+# what none of them ran: a campground-data refresh, or an upgrade to a newer version (Phase E re-pulled 0.6.1)
 PHASE_C_SCOPE = sentence_re(r"\bPhase C\b")
 UNRAID_SCOPE = sentence_re(r"\bUnraid\b")
 UNRUN_SUBJECTS = (r"(setup|set-up|sign[- ]?in|signed in|search(es)?|Monitoring|refresh\w*|Export|Import"
                   r"|image updates?|reinstall\w*|saved[- ]template\w*)")
-UNRUN_ON_UNRAID = r"(refresh\w*|image updates?|reinstall\w*|saved[- ]template\w*)"
+UNRUN_ON_UNRAID = r"(refresh\w*|upgrade\w*)"
 
 
 def unrun_claim(subjects):
     """Lazy: a claim is judged with its nearest subject, so a later negation cannot hide it."""
     return sentence_re(
-        rf"\b{subjects}\b[^.]*\b(passed|succeeded|completed|worked|verified|proven|done|tested|successful(ly)?)\b"
+        rf"\b{subjects}\b[^.]*\b(passed|succeeded|completed|worked|verified|proven|done|tested|ran"
+        rf"|successful(ly)?)\b"
         rf"|\b(completed|finished|tested|verified|passed|ran)\b[^.]*\b{subjects}\b", re.I)
 
 
@@ -350,15 +352,19 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
     "record.phase-c-passed": ("that Phase C's private-template testing passed on the tested Unraid 7.4.1 server",
                               [[r"\bPhase C\b", r"\bprivate-template testing\b", r"\bUnraid 7\.4\.1\b",
                                 r"\bpassed\b"]]),
-    # Phase D (2026-12-12): passed within its approved scope, the installation kept; Phase E still pending
+    # Phase D (2026-12-12): passed within its approved scope, the installation kept until Phase E removed it
     "record.phase-d-passed": ("that Phase D passed on the Unraid 7.4.1 server within its approved scope, without a "
-                              "refresh, and the installation was kept",
+                              "refresh, and the installation was kept until Phase E removed it",
                               [[r"^- \*\*Phase D\*\*", r"\bUnraid 7\.4\.1\b", r"\bpassed on 2026-12-12 within its "
                                 r"approved scope\b", r"\bno campground-data refresh\b",
-                                r"\bleft installed and running\b"]]),
-    "record.phase-e-pending": ("that Phase E is still pending, and the submission comes only after it",
-                               [[r"^- \*\*Phase E\*\*", r"\bis still pending\b",
-                                 r"\bsubmission comes only after it\b"]]),
+                                r"\bleft installed and running\b", r"\buntil Phase E removed it\b"]]),
+    # Phase E (2026-12-12): passed, with a same-image update, then the installation removed at the maintainer's request
+    "record.phase-e-passed": ("that Phase E passed on the Unraid 7.4.1 server, its image update a re-pull of the same "
+                              "0.6.1 image, and the installation then removed",
+                              [[r"^- \*\*Phase E\*\*", r"\bUnraid 7\.4\.1\b", r"\bpassed on 2026-12-12\b",
+                                r"\bre-pulled the same published 0\.6\.1 image\b", r"\bremoval keeping appdata\b",
+                                r"\bPrevious Apps\b", r"\bport conflict\b", r"\bpermission mismatch\b",
+                                r"\bremoved with everything it created\b"]]),
     "record.fresh-ownership": ("the fresh folders on the tested Unraid 7.4.1 server: a root:root parent, the config "
                                "and cache folders UID 99 and GID 100, all mode 0755",
                                [[r"\bOn the tested Unraid 7\.4\.1 server\b", r"\bfresh\b",
@@ -397,8 +403,8 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
                                    [[r"\b2FA acknowledgement\b", r"\bstep 3 of 5\b",
                                      r"\b(none has been|not (yet )?been) given\b"]]),
 }
-RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run, the G11 installation on Unraid and
-    # Phase D: none may come back, in the README or the RECORD
+RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run, the G11 installation on Unraid,
+    # Phase D and Phase E: none may come back, in the README or the RECORD
     "record.no-phase-c-pending": ("Phase C pending", sentence_re(
         r"\bPhase C\b[^.]*\b(pending|not yet|later|to come|still to)\b|\(Phase C( and later)?\)")),
     "record.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
@@ -421,6 +427,13 @@ RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run
         r"\bPhase D\b (is|are|stays?|remains?) (still )?(pending|to come|ahead)\b"
         r"|\bPhases D and E\b[^.]*\b(pending|ahead|restarted from a fresh installation)\b"
         r"|\b[Rr]eceiving by Beam\b[^.]*\b(still|yet) untested\b")),
+    # Phase E (2026-12-12): passed, then the installation was removed at the maintainer's request
+    "record.no-phase-e-pending": ("Phase E still pending or ahead", sentence_re(
+        r"\bPhase E\b[^.]*\b(is|are|stays?|remains?) (still )?(pending|to come|ahead)\b"
+        r"|^Phase E, the lifecycle\b")),  # the old gate's item: sentences() splits "1." from it
+    "record.no-kept-installation": ("Campertron still installed and running on the server", sentence_re(
+        r"\bCampertron (stays|remains|is still) installed\b|\bkeeps Campertron installed\b"
+        r"|\bmust account for that installation\b")),
     "record.no-g11-unraid-pending": ("the G11 template still to be installed on Unraid", sentence_re(
         r"\bG11 template\b[^.]*\b(is|are) (still |yet )?to be installed\b|\b(still|yet) to be installed on (an )?Unraid\b"
         r"|\bG11 template installed as a private template on Unraid\b|\bG11 template\b[^.]*\bnot (yet )?(been )?installed\b")),
@@ -536,22 +549,90 @@ RECORD_PHASE_D = {  # Phase D on Unraid 7.4.1 (2026-12-12): each requirement's p
     "record.phase-d-port": ("the changed Beam host port: 9791 published, 8791 refused, then 8791 restored",
                             [[r"^- \*\*Changed Beam host port\.\*\*", r"`-p '9791:8791/tcp'`",
                               r"\bCould not connect to the receiver\b", r"\bEdit restored 8791\b"]]),
-    "record.phase-d-final": ("the test data removed and Campertron kept installed and running with the defaults",
-                             [[r"^- \*\*Test data and the final state\.\*\*", r"\bstays installed and running\b",
+    "record.phase-d-final": ("the test data removed and Campertron kept installed and running with the defaults at "
+                             "the end of Phase D, until Phase E removed it",
+                             [[r"^- \*\*Test data and the final state\.\*\*",
+                               r"\bAt the end of Phase D, Campertron stayed installed and running\b",
+                               r"\bPhase E later removed it\b",
                                r"\bhost ports 8790 and 8791\b", r"`/mnt/user/appdata/campertron/config`",
                                r"\bmatched the starting state\b",
                                r"\bno test container, listener, process or shell\b"]]),
     "record.phase-d-limits": ("Phase D's limits: the maintainer's report, no refresh, a loopback sink, Phase E's part",
                               [[r"^- \*\*Limits\.\*\*", r"\btheir own report\b", r"\bNo campground-data refresh ran\b",
                                 r"\bloopback sink\b", r"\bbelong to Phase E\b"]]),
-    # the gates still ahead (G11's record.g11-pending until Phase D): Phase E, which must keep a usable installation,
-    # then a last Validate and Scan and the submission
-    "record.gates-pending": ("that Phase E, accounting for the kept installation, a last Validate and Scan and the "
-                             "submission are still ahead",
-                             [[r"\bValidate and Scan once more after the last template commit\b"],
-                              [r"^1\. Phase E, the lifecycle on Unraid 7\.4\.1\b",
-                               r"\bkeeps Campertron installed and running\b", r"\bmust account for that installation\b",
-                               r"\bseparate test installation\b", r"\bbacked up\b", r"\busable Campertron\b"]]),
+}
+RECORD_PHASE_E = {  # Phase E on Unraid 7.4.1 (2026-12-12): each requirement's patterns all on one RECORD line
+    "record.phase-e-approval": ("Phase E's approval, the template at 6f72592, Unraid's own WebGUI, and the removal the "
+                                "maintainer asked for",
+                                [[r"\*\*Approval and scope \(2026-12-12\)\.\*\*", r"\bseparate approval\b",
+                                  r"\bPhase E ran the lifecycle\b", r"`6f725923f0d88046cdd529ad52a8e9e20264c768`",
+                                  r"`8a198da4bacda96cfc51078352cfceddaa9d09488cf584f3c42789e876ca6d87`",
+                                  r"\bUnraid's own WebGUI\b", r"\basked for the installation to be removed\b"]]),
+    "record.phase-e-report": ("the maintainer's Linux and Windows testing, as their report only",
+                              [[r"^- \*\*The maintainer's report\.\*\*",
+                                r"\bLinux and Windows computers in every combination they tested\b",
+                                r"\bThat is their report\b", r"\bno individual scenario beyond it\b"]]),
+    "record.phase-e-backup": ("a verified backup before the destructive steps, kept on the server and deleted",
+                              [[r"^- \*\*Backup\.\*\*", r"\bverified\b", r"\b403 entries\b",
+                                r"\bnever left the server\b", r"\bdeleted at the end\b"]]),
+    "record.phase-e-restart": ("stop, start and restart through the Docker page",
+                               [[r"^- \*\*Stop, start and restart\.\*\*", r"\bexit code 0\b",
+                                 r"\bUID 99 and GID 100\b", r"\bno setup code\b"]]),
+    "record.phase-e-recreation": ("a recreation by Edit and Apply with the same command",
+                                  [[r"^- \*\*Recreation\.\*\*", r"`-p '8790:8790/tcp' -p '8791:8791/tcp'`",
+                                    r"\bonly in Unraid's `DateInstalled`"]]),
+    "record.phase-e-update": ("the image update: the digest compared, nothing pulled, the same 0.6.1 image, no upgrade",
+                              [[r"^- \*\*Image update\.\*\*", r"\bdigest\b",
+                                r"sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8",
+                                r"\b0 B\b", r"\bsame published 0\.6\.1 image\b",
+                                r"\bnot an upgrade to a newer version\b", r"\bno test image was published\b"]]),
+    "record.phase-e-saved-template": ("the saved template kept its values against a changed source, never fetched, "
+                                      "while a new installation saw the change",
+                                      [[r"^- \*\*The saved template\.\*\*", r"\bharmless change\b",
+                                        r"\bkept the saved template's own values\b", r"\b0 requests\b",
+                                        r"\bnew installation sees the changed source\b"]]),
+    "record.phase-e-beam-port": ("the Beam host port kept through the removal and the reinstallation",
+                                 [[r"^- \*\*The Beam host port\.\*\*", r"`-p '9791:8791/tcp'`",
+                                   r"\bkept 9791 through the removal and the reinstallation\b", r"\brestored 8791\b"]]),
+    "record.phase-e-removal": ("removal keeping appdata, with 'also remove image' unticked",
+                               [[r"^- \*\*Removal keeping appdata\.\*\*", r"\bticked by default, unticked\b",
+                                 r"\bimage, the saved template and the appdata folder stayed\b"]]),
+    "record.phase-e-previous-apps": ("the reinstallation from Previous Apps with the saved values",
+                                     [[r"^- \*\*Reinstallation from Previous Apps\.\*\*", r"\bReinstall\b",
+                                       r"\bsaved values\b", r"\bwithout a new setup code\b"]]),
+    "record.phase-e-persistence": ("the data identical after every step, the database intact, no sign-in",
+                                   [[r"^- \*\*Persistence\.\*\*", r"\bidentical to their state before Phase E\b",
+                                     r"`integrity_check`", r"\bNobody signed in during Phase E\b"]]),
+    "record.phase-e-port-conflict": ("the port conflict refused, Docker's lost network and its recovery by recreation, "
+                                     "not a defect of Campertron or the template",
+                                     [[r"^- \*\*Port conflict\.\*\*", r"\bserver's loopback\b",
+                                       r"\baddress already in use\b", r"\bnothing in appdata changed\b",
+                                       r"`docker create`", r"\bDocker 29\.8\.2\b",
+                                       r"\bonly a recreation\b", r"\bnot a defect of Campertron or the template\b"]]),
+    "record.phase-e-permission": ("the permission mismatch on a separate test installation, refused, then corrected",
+                                  [[r"^- \*\*Permission mismatch\.\*\*", r"\bseparate test installation\b",
+                                    r"\bexit\w* with code 1\b", r"\bWeb\.keys can't be created or written\b",
+                                    r"\bown folder only\b", r"\buntouched\b"]]),
+    "record.phase-e-removed": ("the final removal: container, image, saved template, appdata and backup, nothing left",
+                               [[r"^- \*\*Final removal\.\*\*", r"\bwith the image\b",
+                                 r"\bRemove from Previous Apps\b", r"\bbackup were deleted\b",
+                                 r"\bNo test container, listener, process, file or shell was left\b",
+                                 r"\bmatched\b", r"`campertron-pt242`"]]),
+    "record.phase-e-limits": ("Phase E's limits: no upgrade between versions, no refresh, Docker's behavior on one "
+                              "server, the maintainer's report",
+                              [[r"^- \*\*Limits\.\*\*", r"\bnot an upgrade between versions\b",
+                                r"\bNo campground-data refresh ran in Phase D or E\b", r"\bone server\b",
+                                r"\btheir own report\b"]]),
+    # the gates that remain after Phase E (record.gates-pending until then): the last Validate and Scan, then one
+    # submission, its moderation and listing checked without resubmitting
+    "record.gates-remaining": ("that a last Validate and Scan at the final revision, then one submission, are what "
+                               "remains",
+                               [[r"\bPhase E then ran the lifecycle on Unraid 7\.4\.1\b",
+                                 r"\bcovered by the maintainer's approval of 2026-12-12\b"],
+                                [r"^1\. Validate and Scan once more after the last template commit, at the final "
+                                 r"revision\b"],
+                                [r"^2\. The submission, once, of this repository\b", r"\bwithout resubmitting\b",
+                                 r"\bforum topic only with its own approval\b"]]),
 }
 EMPTY_SHADOW = re.compile(  # the wrong precedence: an empty variable over a configured file
     r"\bempty\b[^.]*?\b(shadow|override|take precedence over|win over)s?\b", re.I)
@@ -978,8 +1059,8 @@ def check_documents(report, texts):
                  + [c for s in sentences(text) if UNRAID_SCOPE.search(s) for c in claimed(UNRUN_CLAIM_UNRAID, s)])
         report.check("docs.no-untested-claims", not wrong,
                      f"{name} claims for Phase C what it did not run (setup, sign-in, a search, Monitoring, a refresh, "
-                     f"Export, Import, an update, a reinstallation or a saved template), or on Unraid what Phase D did "
-                     f"not run (a refresh, an image update, a reinstallation or the saved template): {wrong[:1]}")
+                     f"Export, Import, an update, a reinstallation or a saved template), or on Unraid what "
+                     f"Phases D and E did not run (a refresh or an upgrade to a newer version): {wrong[:1]}")
         for check, (label, pattern) in BEAM_MISCLAIMS.items():
             wrong = [c for s in sentences(text) for c in claimed(pattern, s)]
             report.check(check, not wrong, f"{name} gives {label}: {wrong[:1]}")
@@ -1051,7 +1132,7 @@ def check_readme(report, readme):
 
 def check_record(report, record):
     """The maintainer record: what the README used to hold (Phase B's secret precedence and the PostArgs caveat, Phase
-    C's result and the portal review, 2026-12-09), G11's record and Phase D's (2026-12-12)."""
+    C's result and the portal review, 2026-12-09), G11's record, Phase D's and Phase E's (2026-12-12)."""
     lines = record.splitlines()
     missing = [label for label, pattern in RECORD_FACTS.items() if not re.search(pattern, record)]
     report.check("record.facts", not missing, f"{RECORD} does not say: {', '.join(missing)}")
@@ -1064,14 +1145,14 @@ def check_record(report, record):
                  f"{RECORD} does not keep the PostArgs caveat: proven at runtime and on Unraid 7.4.1, not shown by "
                  "the portal's Validate and Scan, its handling in the feed unconfirmed")
     for check, (label, requirements) in (list(RECORD_STATUS.items()) + list(RECORD_G11.items())
-                                         + list(RECORD_PHASE_D.items())):
+                                         + list(RECORD_PHASE_D.items()) + list(RECORD_PHASE_E.items())):
         report.check(check, all(any(all(re.search(p, line) for p in patterns) for line in lines)
                                 for patterns in requirements), f"{RECORD} does not say {label}")
 
 
 def check_status_claims(report, name, text):
-    """In the README and the record: none of the status Phase C, the portal review, G11 and Phase D superseded, no
-    claim they deny, and no claim that the portal accepts PostArgs."""
+    """In the README and the record: none of the status Phase C, the portal review, G11, Phase D and Phase E
+    superseded, no claim they deny, and no claim that the portal accepts PostArgs."""
     for check, (label, pattern) in RECORD_STALE.items():
         stale = [m.group(0) for s in sentences(text) for m in pattern.finditer(s)]
         report.check(check, not stale, f"{name} still says {label}: {stale[:1]}")
@@ -1118,7 +1199,8 @@ def main():
         if not ok:
             print(f"FAIL {name}: {problem}")
     failed = sorted({name for name, _, _ in report.failures()})
-    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11, Phase D): {len(names)} "
+    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11, Phases D and E): "
+          f"{len(names)} "
           f"checks ({len(report.results)} assertions), "
           f"{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     return 1 if failed else 0
