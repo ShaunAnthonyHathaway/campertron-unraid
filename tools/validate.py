@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Static validation of the Campertron Unraid Community Applications template repository: Phase A's checks, Phase
-B's findings, and the Phase C and portal status the README records.
+B's findings, the Phase C and portal status, and G11's optional Beam receiving port.
 
 It checks the repository's files, the template's and the profile's fields and safety boundaries, the icons' identity,
-and the facts the README, the LICENSE and the other documents state, among them Phase B's folder-ownership condition,
-the Cache folder's use, the secrets' precedence, the PostArgs caveat, Phase C's result on the tested Unraid 7.4.1
-server, the portal's Validate and Scan, the GitHub App the portal requires and what is still pending. The Overview
-must be the maintainer's approved concise catalog text, word for word; the operational guidance stays in the Config
-descriptions and the README. It reads files only: standard library only, no network, no Docker, no Unraid and no
-Community Applications portal. Run from anywhere:
+and the facts the documents state. The README is the users' guide: it must give the installation, the defaults, the
+first start, the Beam, network, backup and ownership guidance, and no internal validation detail. docs/maintainers.md
+is the maintainer record: Phase B's folder-ownership condition, the secrets' precedence, the PostArgs caveat, Phase C's
+result on the tested Unraid 7.4.1 server, the portal's Validate and Scan, the GitHub App the portal requires, G11 and
+what is still pending. The Overview must be the maintainer's approved concise catalog text, word for word, and the
+Beam port's description G11's approved text. The `-p` arguments are derived with Unraid's own rules (an empty field
+takes its Default; only a removed entry publishes nothing). It reads files only: standard library only, no network, no
+Docker, no Unraid and no Community Applications portal. Run from anywhere:
     python3 -I tools/validate.py [--root PATH]
 Exit 0 when every check passes, 1 otherwise; each line names its check.
 """
@@ -27,9 +29,11 @@ CAMPERTRON = "https://github.com/ShaunAnthonyHathaway/Campertron"
 IMAGE = "ghcr.io/shaunanthonyhathaway/campertronconsole:latest"
 APPDATA = "/mnt/user/appdata/campertron/"
 
+RECORD = "docs/maintainers.md"  # the maintainer record: the history and evidence the users' README leaves out
 EXPECTED_FILES = {
     ".gitignore", ".github/workflows/validate.yml", "CLAUDE.md", "LICENSE", "README.md", "ca_profile.xml",
     "icon.svg", "images/campertron.png", "templates/campertron.xml", "tools/render-icon.py", "tools/validate.py",
+    RECORD,
 }
 LOCAL_JUNK = {".DS_Store", "Thumbs.db"}  # the .gitignore's names: never part of the repository
 STARTER_EXAMPLES = {"templates/example-app.xml", "plugins/example-plugin.xml"}
@@ -60,13 +64,24 @@ TEMPLATE_FIELDS = {
 TEMPLATE_ELEMENTS = set(TEMPLATE_FIELDS) | {"Overview", "Config"}
 CONFIG_ATTRIBUTES = {"Name", "Target", "Default", "Mode", "Description", "Type", "Display", "Required", "Mask"}
 CONFIG = {
-    "config.port": {"Name": "Web UI port", "Target": "8790", "Default": "8790", "Mode": "tcp", "Type": "Port"},
+    "config.port": {"Name": "Web UI port", "Target": "8790", "Default": "8790", "Mode": "tcp", "Type": "Port",
+                    "Required": "true"},
+    # G11 (2026-12-12): optional, not required; shown on the basic form (Display always) with its Remove button
+    "config.beam": {"Name": "Beam receiving", "Target": "8791", "Default": "8791", "Mode": "tcp", "Type": "Port",
+                    "Required": "false"},
     "config.settings": {"Name": "Settings folder", "Target": "/config", "Default": APPDATA + "config", "Mode": "rw",
-                        "Type": "Path"},
+                        "Type": "Path", "Required": "true"},
     "config.cache": {"Name": "Cache folder", "Target": "/cache", "Default": APPDATA + "cache", "Mode": "rw",
-                     "Type": "Path"},
+                     "Type": "Path", "Required": "true"},
 }
-CONFIG_COMMON = {"Display": "always", "Required": "true", "Mask": "false"}
+CONFIG_COMMON = {"Display": "always", "Mask": "false"}
+# Unraid's rules (webgui Helpers.php xmlToVar and xmlToCommand, branch 7.3 and master): a Port entry on bridge becomes
+# -p 'HOST:TARGET/MODE', HOST being the field's value or, when it is empty, the Default; a removed entry becomes nothing
+UNRAID_PORTS = {
+    "as installed": ["8790:8790/tcp", "8791:8791/tcp"],
+    "with the Beam entry removed": ["8790:8790/tcp"],
+    "with the Beam field left blank": ["8790:8790/tcp", "8791:8791/tcp"],  # blank is not omitted: the Default applies
+}
 DESCRIPTION_LIMIT = 300  # characters: room for Phase B's ownership sentence without overloading the installation form
 OWNERSHIP = {  # Phase B: --user 99:100 needs the folder and what it already holds writable by UID 99 and GID 100
     "UID 99": r"\bUID 99\b",
@@ -93,6 +108,10 @@ DESCRIPTIONS = {  # by Target: Phase B's descriptions, kept exactly, since they 
     "/cache": "Cached campground and campsite responses, plus temporary campground-data refresh files. Searches and "
               "Monitoring require this folder and its existing contents to be writable by UID 99 and GID 100. "
               "A refresh needs approximately 1.15 GB of free space.",
+    # G11: the maintainer's approved wording, kept word for word
+    "8791": "Allows other computers on your home network to send Campertron settings to this installation. The "
+            "receiver listens only during a transfer session and stops after one transfer or a timeout. Not needed "
+            "for normal Campertron use.",
 }
 # The maintainer's approved catalog Overview (2026-12-09): these five sentences, kept exactly. The operational guidance
 # an earlier, longer Overview carried stays in the Config descriptions and the README (README_GUIDANCE below).
@@ -147,29 +166,83 @@ OVERVIEW_EXCLUDED = {  # each its own named check: what the concise Overview lea
 PROFILE = {"Icon": RAW + "icon.svg", "WebPage": f"https://github.com/{REPO}"}
 PROFILE_ELEMENTS = {"Profile", "Icon", "WebPage"}
 
+# The README (G11, 2026-12-12): a short users' guide. Its history and evidence moved, unchanged, to the RECORD.
+USER_TEMPLATE = "/boot/config/plugins/dockerMan/templates-user/campertron.xml"  # Unraid's user-template folder
 README_FACTS = {
     "the template's path": r"templates/campertron\.xml",
     "the image": re.escape(IMAGE),
     "the project": re.escape(CAMPERTRON) + r"\b",
     "the support link": re.escape(CAMPERTRON + "/issues"),
-    "not submitted": r"not (yet )?(been )?submitted to Community Applications",
-    "not listed": r"\bnot listed\b",
-    "Phase B's local runtime testing": r"\bPhase B\b[^\n]*\blocal Docker host\b[^\n]*\bnot on Unraid\b",
-    # Phase C and the portal review superseded "Unraid testing pending" and "Validate and Scan not run": README_STATUS
-    "FUSE not tested": r"\bFUSE\b[^\n]*\bnot tested\b",
+    "not listed": r"\bnot yet listed in Unraid's Community Applications\b",
+    "the private template's download": re.escape(USER_TEMPLATE) + r" " + re.escape(RAW + "templates/campertron.xml"),
+    "Add Container": r"\*\*Add Container\*\*",
+    "plain HTTP": r"\bplain HTTP\b",
+    "the trusted network": r"\btrusted home network\b",
+    "no forwarding of either port": r"\bNever forward port 8790 or 8791 from your router\b",
     "the moving latest tag": r"moving `latest` tag",
-    "two separate mechanisms": r"two separate mechanisms",
-    "the digest comparison": r"compares the installed image's digest with `latest`",
-    "the saved template kept": r"keeps its own saved template settings",
     "only new installations": r"reaches only new installations",
-    "plain HTTP": r"plain HTTP",
-    "the trusted network": r"trusted home network",
-    "no forwarding": r"never forward its port",
-    "Beam not configured": r"Beam is not configured",
-    "secrets omitted": r"Secrets are intentionally omitted",
-    "how to report": r"Report a problem with this template",
+    "how to report": r"\bReport a problem at\b",
+    "the maintainer record": re.escape(f"]({RECORD})"),
 }
-README_SECRETS = {  # Phase B's secret precedence, as the README states it
+README_HEADINGS = ["# Campertron for Unraid", "## Installation", "## Default configuration", "## First start",
+                   "## Important notes", "## Updates", "## Support", "## License"]  # in this order; ### may follow any
+README_LIMIT = 8000  # characters: the README stays a short guide, not an engineering record
+README_INTERNAL = re.compile(  # what belongs to the RECORD or nowhere, never to the users' guide
+    r"\bPhases?\s+[A-G]\b|\bportal\b|\bValidate\b|\bScan\b|\bGitHub App\b|\b2FA\b|\btwo-factor\b|\bOpenID\b"
+    r"|\bmoderat\w*|\bsubmi(t|ts|tted|tting|ssion|ssions)\b|\bapprov\w*|\bG1\d\b|\bD1\d\d\b|\bUCA-D\d|§"
+    r"|\b[0-9a-f]{40}\b|\b[0-9a-f]{64}\b|\bsha256:|\bSHA-256\b|\bvalidat\w*|\btools/|\brender-icon\b|\brsvg\b|\bIHDR\b"
+    r"|\bparser\b|\bPostArgs\b|\bExtraParams\b|\bsmtpPasswordFile\b|\btokenFile\b|\bCAMPERTRON_\w+|\bshadow\w*"
+    r"|\bprecedence\b|\b\d+ checks\b|\bnegative controls?\b|\bevidence\b|\btested\b|\bverified\b", re.I)
+README_SECTIONS = {  # (heading, label, patterns): each pattern must match in that section
+    "readme.default-configuration": ("## Default configuration", "the defaults, the Web UI port required and the Beam "
+                                     "receiving port optional", [
+        r"(?m)^\| Image \| `" + re.escape(IMAGE) + r"` \|",
+        r"(?m)^\| Web UI port \| TCP 8790 \| Required\.",
+        r"(?m)^\| Beam receiving \| TCP 8791 \| Optional\.[^\n]*\bhome network\b[^\n]*\bNot needed for normal use\.",
+        r"(?m)^\| Settings folder \| `" + re.escape(APPDATA) + r"config`, mapped to `/config` \|[^\n]*\bBack it up\.",
+        r"(?m)^\| Cache folder \| `" + re.escape(APPDATA) + r"cache`, mapped to `/cache` \|",
+        r"(?m)^\| Container user \| `--user 99:100` in \*\*Extra Parameters\*\* \|",
+        r"(?m)^\| Post Arguments \| `--web` \|", r"(?m)^\| Network \| bridge \|"]),
+    "readme.first-start": ("## First start", "the setup code in the Logs, the WebUI and a password", [
+        r"\*\*Logs\*\*", r"\bsetup code\b", r"\b30 minutes\b", r"\*\*WebUI\*\*", r"\bchoose a password\b",
+        r"\bsign in\b"]),
+    "readme.beam-optional": ("## Important notes", "that Beam receiving is optional, left out with Remove, not by "
+                             "clearing its field, and that everything else works without it", [
+        r"\*\*Remove\*\* beside \*\*Beam receiving\*\*", r"\bClearing the field is not enough\b[^\n]*\bdefault, 8791\b",
+        r"\bWithout the mapping\b[^\n]*\beverything else works\b"]),
+    "readme.beam-short-lived": ("## Important notes", "that the mapping only makes a receiver reachable, and a "
+                                "receiver listens only for one transfer of at most 10 minutes, with a pairing code "
+                                "and a confirmation", [
+        r"\bmapping only makes a receiver reachable\b[^\n]*\bstarts nothing\b",
+        r"\breceiver listens only while\b[^\n]*\bone transfer\b[^\n]*\b10 minutes\b[^\n]*\bpairing code\b[^\n]*"
+        r"\bconfirm"]),
+    "readme.beam-network": ("## Important notes", "the trusted home network, no forwarding of 8791, and the "
+                            "server's address and host port", [
+        r"\btrusted home network\b", r"\bNever forward port 8790 or 8791\b",
+        r"\bUnraid server's address\b[^\n]*\bhost port, 8791 unless you changed it\b"]),
+    "readme.backup": ("## Important notes", "to back up the Settings folder", [
+        r"\bBack up your settings\b[^\n]*\bSettings folder\b"]),
+}
+# Any document: what an optional, short-lived Beam port must never be described as, judged by claimed()
+BEAM_MISCLAIMS = {
+    "docs.no-router-forwarding": ("router-forwarding advice", re.compile(
+        r"\b(forward\w*|port[- ]forward\w*|open\w*|expos\w*)\b(?:[^.]|\.(?=\S))*?\b(router|internet|WAN)\b"
+        r"|\b(router|internet|WAN)\b(?:[^.]|\.(?=\S))*?\b(forward\w*|open\w*|expos\w*)\b", re.I)),
+    "docs.no-always-on-receiver": ("a receiver that a port mapping starts or keeps listening", re.compile(
+        r"\breceiver\b[^.]*\b(always|continuously|permanently|constantly|all the time|at all times|around the clock)\b"
+        r"|\b(always|continuously|permanently|constantly|at all times)\b[^.]*\b(listen\w*|receiv\w*)\b"
+        r"|\b(mapping|publish\w*|port)\b[^.]*\b(starts?|activates?|enables?|turns? on|launches?)\b[^.]*\breceiver\b",
+        re.I)),
+    "docs.no-blank-omits": ("that a blank port field leaves the mapping out", re.compile(
+        r"\b(clear\w*|empt\w*|blank)\b[^.;:]*\b(field|value|port)\b[^.;:]*\b(disabl\w*|omit\w*|remov\w*|turns? off"
+        r"|leaves? (it |the mapping )?out|unpublish\w*)\b", re.I)),  # within one clause
+    "docs.exposed-not-published": ("that a declared (exposed) port is published", re.compile(
+        r"\b(EXPOSE|expos(es|ed|ing))\b[^.]*\bpublish(es|ed)?\b", re.I)),
+}
+STALE_BEAM = re.compile(  # the template before G11: Beam receiving not configured, its port not added
+    r"\b(Receiving settings by Beam|Beam receiving|receiving by Beam)\b[^.]*\b(is not|isn't) (configured|supported"
+    r"|available)\b|\btemplate does not add\b|\bno Beam port\b", re.I)
+RECORD_SECRETS = {  # Phase B's secret precedence, as the RECORD states it
     "a configured file read first": r"(password or token file|smtpPasswordFile|tokenFile)[^\n]*\bis read before\b",
     "an empty variable not shadowing a file": r"\bempty variable (does not|doesn't|never) shadow",
     "the email fallback an empty variable stops":
@@ -180,20 +253,13 @@ README_SECRETS = {  # Phase B's secret precedence, as the README states it
         r"\btest\b[^.]*\brefused\b[^.]*\bMonitoring (does not|doesn't|cannot|can't) start",
     "the reason for no secret variable": r"\breason\b[^.]*\btemplate defines no (secret|password or token) variable",
 }
-README_GUIDANCE = {  # the guidance the earlier, longer Overview also gave, now the README's alone: each on one line
-    "readme.first-start": ("the first start's one-time setup code from the container log, then a password",
-                           [r"\bOn first start\b", r"\bcontainer log\b", r"\bone-time setup code\b", r"\bWebUI\b",
-                            r"\bchoose a password\b"]),
-    "readme.beam-port": ("that receiving by Beam needs an extra port the template does not add",
-                         [r"\bReceiving settings by Beam\b", r"\bnot configured\b", r"\b(extra|additional) port\b",
-                          r"\btemplate does not add\b"]),
-}
 CHOWN = "chown -R 99:100 " + APPDATA.rstrip("/")  # the one ownership correction the README may give
 NEGATION = re.compile(r"\b(not|no|never|without|pending|until|unless|yet|only|cannot|before)\b|n't\b", re.I)
 CLAIMS = {
     "a listing, submission or approval": re.compile(
         r"\b(is|are|now|been|was|were|got)\s+(listed|submitted|approved|accepted)\b"
-        r"|\b(listed|available) (in|on|from) Community Applications\b|\binstall (it )?from (the )?Apps\b", re.I),
+        r"|\b(listed|available) (in|on|from) Community Applications\b|\binstall (it )?from (the )?Apps\b"
+        r"|\b(install|find|search for)\b[^.]*\b(in|from|on) (the )?\**Apps\**( tab)?\b", re.I),
     # "Unraid, portal, Validate, Scan or FUSE success" is superseded: Phase C and the portal's Validate and Scan passed.
     # What stays forbidden is judged by docs.no-later-phase-claim, docs.no-fuse-claim, docs.no-untested-claims,
     # docs.no-portal-postargs-claim and the first claim here.
@@ -264,39 +330,39 @@ UNRUN_SUBJECTS = (r"(setup|set-up|sign[- ]?in|signed in|search(es)?|Monitoring|r
 UNRUN_CLAIM = sentence_re(  # lazy: a claim is judged with its nearest subject, so a later negation cannot hide it
     rf"\b{UNRUN_SUBJECTS}\b[^.]*\b(passed|succeeded|completed|worked|verified|proven|done|tested|successful(ly)?)\b"
     rf"|\b(completed|finished|tested|verified|passed|ran)\b[^.]*\b{UNRUN_SUBJECTS}\b", re.I)
-README_STATUS = {  # Phase C and the portal review (2026-12-09): each requirement's patterns all on one README line
-    "readme.status-a-b-passed": ("that Phase A's static validation and Phase B's contained runtime testing passed",
+RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requirement's patterns all on one RECORD line
+    "record.status-a-b-passed": ("that Phase A's static validation and Phase B's contained runtime testing passed",
                                  [[r"\bPhase A\b", r"\bstatic validation\b", r"\bpassed\b"],
                                   [r"\bPhase B\b", r"\bcontained runtime testing\b", r"\bpassed\b"]]),
-    "readme.phase-c-passed": ("that Phase C's private-template testing passed on the tested Unraid 7.4.1 server",
+    "record.phase-c-passed": ("that Phase C's private-template testing passed on the tested Unraid 7.4.1 server",
                               [[r"\bPhase C\b", r"\bprivate-template testing\b", r"\bUnraid 7\.4\.1\b",
                                 r"\bpassed\b"]]),
-    "readme.phases-d-e-pending": ("that Phases D and E are still pending",
+    "record.phases-d-e-pending": ("that Phases D and E are still pending",
                                   [[r"\bPhases D and E\b[^.]*\bpending\b"]]),
-    "readme.fresh-ownership": ("the fresh folders on the tested Unraid 7.4.1 server: a root:root parent, the config "
+    "record.fresh-ownership": ("the fresh folders on the tested Unraid 7.4.1 server: a root:root parent, the config "
                                "and cache folders UID 99 and GID 100, all mode 0755",
                                [[r"\bOn the tested Unraid 7\.4\.1 server\b", r"\bfresh\b",
                                  r"\bparent folder\b[^.]*\broot:root\b",
                                  r"\b`?config`? and `?cache`? folders\b[^.,]*\bUID 99\b[^.,]*\bGID 100\b,? (all )?with "
                                  r"mode 0755\b"]]),
-    "readme.fresh-no-chown": ("that the fresh installation started without a manual chown",
+    "record.fresh-no-chown": ("that the fresh installation started without a manual chown",
                               [[r"\bfresh container started without a manual `chown`"]]),
-    "readme.chown-migration": ("that the ownership correction is for folders from a manual installation or UID 1654",
+    "record.chown-migration": ("that the ownership correction is for folders from a manual installation or UID 1654",
                                [[r"\bmanual Docker installation\b", r"\bUID 1654\b", r"\bwrong owner\b"]]),
-    "readme.portal-status": ("that Validate passed all four checks and Scan all seven, with no warnings or errors",
+    "record.portal-status": ("that Validate passed all four checks and Scan all seven, with no warnings or errors",
                              [[r"\bValidate passed all four checks\b", r"\bScan passed all seven checks\b",
                                r"\bno warnings or errors\b"]]),
-    "readme.portal-review": ("the portal review: OpenID Connect, the public URL, one pullable Docker application, no "
+    "record.portal-review": ("the portal review: OpenID Connect, the public URL, one pullable Docker application, no "
                              "duplicate, Review step 3 of 5, Continue to Submit not clicked, 0 of 0, no draft",
                              [[r"\bOpenID Connect\b", r"\bpublic URL\b", r"\bone Docker application\b", r"\bpullable\b",
                                r"\bno duplicate\b", r"\bstep 3 of 5\b", r"\bwithout Continue to Submit\b",
                                r"\b0 of 0\b", r"\bno draft\b", r"\bnothing became public\b"]]),
-    "readme.phase-c-limits": ("what Phase C did not do: setup, sign-in, a real search, Monitoring, a refresh, Export, "
+    "record.phase-c-limits": ("what Phase C did not do: setup, sign-in, a real search, Monitoring, a refresh, Export, "
                               "Import, an update, a reinstallation, a saved-template test",
                               [[r"\bPhase C did not\b", r"\bsetup\b", r"\bsign in\b", r"\bno real search\b",
                                 r"\bMonitoring\b", r"\brefresh\b", r"\bExport\b", r"\bImport\b", r"\bimage update\b",
                                 r"\breinstallation\b", r"\bsaved-template test\b"]]),
-    "readme.github-app": ("the GitHub App: Unraid Community Apps by the organization unraid, only for this repository, "
+    "record.github-app": ("the GitHub App: Unraid Community Apps by the organization unraid, only for this repository, "
                           "Contents: read and Issues: write, no issue so far, kept installed, a wider permission "
                           "approved first",
                           [[r"\bUnraid Community Apps\b", r"\borganization `unraid`", rf"\bonly for `{REPO}`",
@@ -305,35 +371,76 @@ README_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
                             r"|\b(has not|hasn't|did not) (created?|opened?|filed?) (an|any) issues?\b",
                             r"\bstays installed\b",
                             r"\b[Rr]emoving it\b", r"\bwider permission\b[^.]*\bapproval\b"]]),
-    "readme.github-app-undisclosed": ("that neither the public help nor the audit disclosed the app requirement",
+    "record.github-app-undisclosed": ("that neither the public help nor the audit disclosed the app requirement",
                                       [[r"\bNeither\b[^.]*\bpublic help\b[^.]*\bnor\b[^.]*\b(disclosed|mentioned)\b"]]),
-    "readme.2fa-acknowledgement": ("that no 2FA acknowledgement appeared up to Review, step 3 of 5, or was given",
+    "record.2fa-acknowledgement": ("that no 2FA acknowledgement appeared up to Review, step 3 of 5, or was given",
                                    [[r"\b2FA acknowledgement\b", r"\bstep 3 of 5\b",
                                      r"\b(none has been|not (yet )?been) given\b"]]),
 }
-README_STALE = {  # the status before Phase C and the portal review: none may come back
-    "readme.no-phase-c-pending": ("Phase C pending", sentence_re(
+RECORD_STALE = {  # the status before Phase C and the portal review: none may come back, in the README or the RECORD
+    "record.no-phase-c-pending": ("Phase C pending", sentence_re(
         r"\bPhase C\b[^.]*\b(pending|not yet|later|to come|still to)\b|\(Phase C( and later)?\)")),
-    "readme.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
+    "record.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
         r"\b(never|not yet|not been|hasn't been|has not been|have not been|haven't been)\b[^.]*\b(tested|run|installed"
         r"|tried)\b[^.]*\bon (an |the )?Unraid\b|\b[Tt]esting on (an |the )?Unraid( server)? is (still )?pending\b"
         r"|\bUnraid testing\b[^.]*\b(pending|not (yet )?(begun|started|run))\b|\buntested on Unraid\b")),
-    "readme.no-expected-ownership": ("a fresh installation's ownership only expected or unverified", sentence_re(
+    "record.no-expected-ownership": ("a fresh installation's ownership only expected or unverified", sentence_re(
         r"\b(expected|assumed|presumed|should|likely|probably)\b[^.]*\b(create|creates)\b[^.]*"
         r"\b(folders?|owned|99|UID)\b"
         r"|\bnot (yet )?verified\b[^.]*\b(Unraid|ownership|folders?)\b|\bnot expected to need\b")),
-    "readme.no-unrun-portal": ("Validate or Scan not run, or left to decide", sentence_re(
+    "record.no-unrun-portal": ("Validate or Scan not run, or left to decide", sentence_re(
         r"\b(Validate|Scan)\b[^.]*\bnot (yet )?(been )?run\b|\bnever (been )?run\b[^.]*\b(Validate|Scan)\b"
         r"|\b(Validate|Scan)\b[^.]*\b(will|would) decide\b|\b(Validate|Scan)\b[^.]*\b(pending|still to (come|run))\b")),
 }
-README_DENIALS = {  # judged like LATER_CLAIMS, on the README's sentences
-    "readme.github-app-undisclosed": ("that public help or the audit disclosed the app requirement", sentence_re(
+RECORD_DENIALS = {  # judged like LATER_CLAIMS, on the README's and the RECORD's sentences
+    "record.github-app-undisclosed": ("that public help or the audit disclosed the app requirement", sentence_re(
         r"\b(public help|help pages?|documentation|docs|audit\w*)\b[^.]*\b(disclosed|discloses|mentioned|mentions"
         r"|documented|documents|described|lists|listed|states|stated)\b[^.]*\b(app|requirement|prerequisite)\b", re.I)),
-    "readme.2fa-acknowledgement": ("a 2FA acknowledgement given", sentence_re(
+    "record.2fa-acknowledgement": ("a 2FA acknowledgement given", sentence_re(
         r"\b(2FA|two-factor)\b[^.]*\backnowledg\w*\b[^.]*\b(was |has been |were )?(given|made|completed|submitted|sent"
         r"|accepted|done|provided)\b|\backnowledg\w*\b[^.]*\b(2FA|two-factor)\b[^.]*\b(was|has been|were) (given|made"
         r"|completed|submitted|sent|accepted|provided)\b", re.I)),
+}
+RECORD_FACTS = {  # moved from the README with G11, unchanged
+    "not submitted": r"not (yet )?(been )?submitted to Community Applications",
+    "not listed": r"\bnot listed\b",
+    "Phase B's local runtime testing": r"\bPhase B\b[^\n]*\blocal Docker host\b[^\n]*\bnot on Unraid\b",
+    # Phase C and the portal review superseded "Unraid testing pending" and "Validate and Scan not run": RECORD_STATUS
+    "FUSE not tested": r"\bFUSE\b[^\n]*\bnot tested\b",
+    "the moving latest tag": r"moving `latest` tag",
+    "two separate mechanisms": r"two separate mechanisms",
+    "the digest comparison": r"compares the installed image's digest with `latest`",
+    "the saved template kept": r"keeps its own saved template settings",
+    "only new installations": r"reaches only new installations",
+    "secrets omitted": r"Secrets are intentionally omitted",
+}
+RECORD_G11 = {  # G11 (2026-12-12): each requirement's patterns all on one RECORD line
+    "record.g11-approval": ("G11's approval and what it does not cover",
+                            [[r"\*\*Approval \(2026-12-12\)\.\*\*", r"\bapproved G11\b",
+                              r"\bdoes not cover the portal, the submission, an Unraid server, Phases D and E\b"]]),
+    "record.g11-decision": ("that the Beam port is optional, superseding D188's required port",
+                            [[r"\bBeam port is optional, not a required installation setting\b",
+                              r"\bsupersedes D188\b"]]),
+    "record.g11-wording": ("the approved Beam description, word for word",
+                           [[r"^> " + re.escape(DESCRIPTIONS["8791"]) + "$"]]),
+    "record.g11-entry": ("the Beam entry's attributes",
+                         [[r"`Target` 8791", r"`Default` 8791", r"`Mode` tcp", r"`Display` always", r"`Required` false"]]),
+    "record.g11-semantics": ("Unraid's rules: Required only marks the field, a blank field takes the Default, Remove "
+                             "omits the mapping, an empty Default would publish a random host port",
+                             [[r"`Required` false only removes the browser's `required` mark\b"],
+                              [r"\bblank field does not omit the mapping\b", r"\bDefault\b", r"`8791:8791/tcp`"],
+                              [r"\bRemove leaves the entry out\b", r"\bno `-p` argument for 8791\b"],
+                              [r"\bempty `Default`[^\n]*`-p ':8791/tcp'`[^\n]*\brandom host port\b"]]),
+    "record.g11-image": ("the verified 0.6.1 image: its index, revision and release",
+                         [[r"`0\.6\.1`, `0\.6` and `latest`", r"sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c8"
+                           r"7f8544274fff8"], [r"\brevision `72b4f3d6842d369ffdcd3ca5c4ce86cb5c614c1e`"],
+                          [r"\brelease 479468453, Latest, immutable\b"]]),
+    "record.g11-pending": ("that the G11 template is still to be installed on Unraid and Validate and Scan are to run "
+                           "again on it, before Phases D and E and the submission",
+                           [[r"\bG11 template is still to be installed on an Unraid server\b"],
+                            [r"\bValidate and Scan, run again on the G11 template\b"],
+                            [r"\bPhases D and E, restarted from a fresh installation\b", r"\bBeam receive\b",
+                             r"\bBeam send\b"]]),
 }
 EMPTY_SHADOW = re.compile(  # the wrong precedence: an empty variable over a configured file
     r"\bempty\b[^.]*?\b(shadow|override|take precedence over|win over)s?\b", re.I)
@@ -350,7 +457,8 @@ PRIVATE = {
     "a MAC address": re.compile(r"\b[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}\b"),
     "an email address": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
     "a direct pool, disk or flash path": re.compile(
-        r"/mnt/(cache|disk\d+|disks|remotes|addons|rootshare|user0|[A-Za-z0-9_-]*pool)\b|/boot/config"),
+        r"/mnt/(cache|disk\d+|disks|remotes|addons|rootshare|user0|[A-Za-z0-9_-]*pool)\b"
+        r"|/boot/config(?!" + re.escape(USER_TEMPLATE[len("/boot/config"):]) + r"\b)"),  # G11: only the user template
 }
 SECRET = re.compile(
     r"\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY"
@@ -551,7 +659,8 @@ def check_template(report, root):
 
 def check_config(report, template, raw):
     configs = template.findall("Config")
-    report.check("config.count", len(configs) == 3, f"expected 3 Config entries, found {len(configs)}")
+    report.check("config.count", len(configs) == len(CONFIG), f"expected {len(CONFIG)} Config entries, found "
+                 f"{len(configs)}")
     for config in configs:
         attributes = set(config.attrib)
         report.check("config.attributes", attributes == CONFIG_ATTRIBUTES,
@@ -574,7 +683,7 @@ def check_config(report, template, raw):
     descriptions = {c.get("Target"): c.get("Description", "") for c in configs}
     changed = sorted(t for t, text in DESCRIPTIONS.items() if " ".join(descriptions.get(t, "").split()) != text)
     report.check("config.descriptions-approved", not changed,
-                 f"the descriptions of {changed} are not Phase B's approved text")
+                 f"the descriptions of {changed} are not the approved text (Phase B's, and G11's for 8791)")
     for check, target in (("config.settings-ownership", "/config"), ("config.cache-ownership", "/cache")):
         text = descriptions.get(target, "")
         missing = [label for label, pattern in OWNERSHIP.items() if not re.search(pattern, text)]
@@ -583,8 +692,20 @@ def check_config(report, template, raw):
         report.check(check, re.search(pattern, descriptions.get("/cache", "")),
                      f"the /cache description does not state {label}")
     ports = [c for c in configs if c.get("Type") == "Port"]
-    report.check("config.ports", len(ports) == 1 and ports[0].get("Target") == "8790" and ports[0].get("Mode") == "tcp",
-                 "expected exactly one port mapping: TCP 8790")
+    report.check("config.ports", sorted((c.get("Target"), c.get("Mode")) for c in ports) == [("8790", "tcp"),
+                                                                                             ("8791", "tcp")],
+                 "expected exactly two port mappings: TCP 8790 (the Web UI) and TCP 8791 (Beam receiving)")
+    beam = [c for c in configs if c.get("Target") == "8791" or "beam" in (c.get("Name") or "").lower()]
+    report.check("config.beam-optional", len(beam) == 1 and beam[0].get("Required") == "false"
+                 and beam[0].get("Display") == "always",
+                 "the Beam receiving port must be optional (Required false) and on the basic form with its Remove "
+                 "button (Display always): never required, never published while hidden")
+    report.check("config.required", all(c.get("Required") == "true" for c in configs if c not in beam),
+                 "every entry except the Beam receiving port must be required")
+    for state, expected in UNRAID_PORTS.items():
+        actual = unraid_ports(configs, state)
+        report.check("config.unraid-ports", actual == expected,
+                     f"{state}, Unraid would publish {actual}, expected {expected}")
     paths = [c for c in configs if c.get("Type") == "Path"]
     report.check("config.paths", sorted(c.get("Target") for c in paths) == ["/cache", "/config"],
                  "expected exactly two path mappings: /config and /cache")
@@ -594,6 +715,23 @@ def check_config(report, template, raw):
                  and os.path.dirname(settings) == os.path.dirname(cache)
                  and not cache.startswith(settings + "/") and not settings.startswith(cache + "/"),
                  "the Settings and Cache folders must be sibling host folders")
+
+
+def unraid_ports(configs, state):
+    """The -p arguments Unraid's xmlToCommand gives a bridge container for the form's state: Helpers.php takes each Port
+    entry's value or, when the value is empty, its Default, and a Mode other than tcp or udp as tcp. A removed entry is
+    not in the saved template, so it gives nothing."""
+    beam_name = CONFIG["config.beam"]["Name"]
+    args = []
+    for config in configs:
+        is_beam = config.get("Name") == beam_name
+        if config.get("Type") != "Port" or not config.get("Target") or (is_beam and "removed" in state):
+            continue
+        value = "" if is_beam and "blank" in state else (config.text or "")
+        host = value if len(value) else (config.get("Default") or "")
+        mode = config.get("Mode") if (config.get("Mode") or "").lower() in ("tcp", "udp") else "tcp"
+        args.append(f"{host}:{config.get('Target')}/{mode}")
+    return sorted(args)
 
 
 def check_safety(report, template, raw):
@@ -607,8 +745,8 @@ def check_safety(report, template, raw):
                  "the template sets a variable or names a secret")
     report.check("safety.forbidden-fields", not re.search(r"\b(PUID|PGID|TZ|HOST_OS|HOST_HOSTNAME|HOST_CONTAINERNAME)\b",
                                                           names), "a PUID, PGID, TZ or HOST_ field")
-    report.check("safety.beam", "8791" not in raw and not any("beam" in (c.get("Name") or "").lower() for c in configs),
-                 "a Beam port is configured")
+    # safety.beam ("no Beam port") is superseded by G11: config.beam, config.beam-optional, config.ports and
+    # config.unraid-ports pin the one optional Beam receiving port
     report.check("safety.host-network", (template.findtext("Network") or "").strip() == "bridge"
                  and not re.search(r"--net(work)?[= ]|--(ipc|pid|uts)[= ]host", extra), "host networking")
     report.check("safety.privileged", (template.findtext("Privileged") or "").strip() == "false"
@@ -704,12 +842,10 @@ def png_rgba(data):
 
 
 def check_documents(report, texts):
-    readme = texts.get("README.md", "")
-    missing = [label for label, pattern in README_FACTS.items() if not re.search(pattern, readme)]
-    report.check("readme.facts", not missing, f"the README does not say: {', '.join(missing)}")
-    report.check("readme.official", not re.search(r"\bofficial\b", readme, re.I),
-                 "the README calls this repository official")
-    documents = ("README.md", "CLAUDE.md", "ca_profile.xml", "templates/campertron.xml")
+    readme, record = texts.get("README.md", ""), texts.get(RECORD, "")
+    report.check("readme.official", not re.search(r"\bofficial\b", readme + record, re.I),
+                 "the README or the record calls this repository official")
+    documents = ("README.md", RECORD, "CLAUDE.md", "ca_profile.xml", "templates/campertron.xml")
     for name in documents:
         for sentence in sentences(texts.get(name, "")):
             if NEGATION.search(sentence):
@@ -731,21 +867,50 @@ def check_documents(report, texts):
         report.check("docs.no-untested-claims", not wrong,
                      f"{name} claims on Unraid what Phase C did not run (setup, sign-in, a search, Monitoring, a "
                      f"refresh, Export, Import, an update, a reinstallation or a saved template): {wrong[:1]}")
-    check_readme_phase_b(report, readme)
-    check_readme_status(report, readme)
+        for check, (label, pattern) in BEAM_MISCLAIMS.items():
+            wrong = [c for s in sentences(text) for c in claimed(pattern, s)]
+            report.check(check, not wrong, f"{name} gives {label}: {wrong[:1]}")
+        hit = STALE_BEAM.search(text)
+        report.check("docs.no-stale-beam", not hit, f"{name} still says the template has no Beam receiving port: "
+                                                    f"{hit.group(0) if hit else ''!r}")
+    check_readme(report, readme)
+    check_record(report, record)
+    for name, text in (("README.md", readme), (RECORD, record)):
+        check_status_claims(report, name, text)
     report.check("license.text", texts.get("LICENSE") == LICENSE_TEXT,
                  "LICENSE is not the complete MIT license for 2026 Shaun Hathaway")
 
 
-def check_readme_phase_b(report, readme):
-    """Phase B's findings as the README states them: the ownership condition, its safe correction, the Cache folder's
-    use, the secrets' precedence and the PostArgs caveat."""
+def section(text, heading):
+    """The text under a heading, up to the next heading of the same or a higher level."""
+    level = len(heading) - len(heading.lstrip("#"))
+    match = re.search(rf"(?m)^{re.escape(heading)}\n(.*?)(?=^#{{1,{level}}} |\Z)", text, re.S)
+    return match.group(1) if match else ""
+
+
+def check_readme(report, readme):
+    """The users' guide (G11): its facts, sections and Beam guidance, no internal detail, and Phase B's ownership
+    condition with its one safe correction and the Cache folder's use."""
     lines, plain = readme.splitlines(), [s for s in sentences(readme) if not PROSE_NEGATION.search(s)]
+    missing = [label for label, pattern in README_FACTS.items() if not re.search(pattern, readme)]
+    report.check("readme.facts", not missing, f"the README does not say: {', '.join(missing)}")
+    headings = [line for line in lines if re.match(r"#{1,2} ", line)]
+    report.check("readme.sections", headings == README_HEADINGS,
+                 f"the README's headings are {headings}, expected {README_HEADINGS}")
+    report.check("readme.length", len(readme) <= README_LIMIT,
+                 f"the README has {len(readme)} characters: at most {README_LIMIT}")
+    hits = sorted({m.group(0) for m in README_INTERNAL.finditer(readme)})
+    report.check("readme.no-internal-detail", not hits,
+                 f"the README gives internal validation or maintenance detail, which belongs to {RECORD}: {hits}")
+    for check, (heading, label, patterns) in README_SECTIONS.items():
+        body = section(readme, heading)
+        missing = [p for p in patterns if not re.search(p, body)]
+        report.check(check, body and not missing, f"the README's {heading!r} does not say {label}: {missing}")
     report.check("readme.ownership-identity",
                  re.search(r"`--user 99:100`", readme) and re.search(r"runs as UID 99 and GID 100", readme),
                  "the README does not say the container runs as UID 99 and GID 100 (--user 99:100)")
     condition = [r"\b[Bb]oth folders\b", r"\bexisting contents\b", r"\bmust\b[^.]*\bbe writable\b", r"\bUID 99\b",
-                 r"\bGID 100\b"]  # the requirement itself, not the Status line's account of the test conditions
+                 r"\bGID 100\b"]  # the requirement itself
     report.check("readme.ownership-condition",
                  any(all(re.search(p, s) for p in condition) for s in sentences(readme)),
                  "the README does not say both folders and their existing contents must be writable by UID 99 and "
@@ -769,35 +934,39 @@ def check_readme_phase_b(report, readme):
     report.check("readme.cache-use", any(all(re.search(p, line) for p in cache) for line in lines),
                  "the README does not say searches and Monitoring use the persistent Cache folder, and a refresh "
                  "1.15 GB")
-    missing = [label for label, pattern in README_SECRETS.items() if not re.search(pattern, readme)]
-    report.check("readme.secret-precedence", not missing, f"the README does not say: {', '.join(missing)}")
-    for check, (label, patterns) in README_GUIDANCE.items():
-        report.check(check, any(all(re.search(p, line) for p in patterns) for line in lines),
-                     f"the README does not say {label}")
+
+
+def check_record(report, record):
+    """The maintainer record: what the README used to hold (Phase B's secret precedence and the PostArgs caveat, Phase
+    C's result and the portal review, 2026-12-09) and G11's record (2026-12-12)."""
+    lines = record.splitlines()
+    missing = [label for label, pattern in RECORD_FACTS.items() if not re.search(pattern, record)]
+    report.check("record.facts", not missing, f"{RECORD} does not say: {', '.join(missing)}")
+    missing = [label for label, pattern in RECORD_SECRETS.items() if not re.search(pattern, record)]
+    report.check("record.secret-precedence", not missing, f"{RECORD} does not say: {', '.join(missing)}")
     caveat = [r"\bPost ?Arg(ument)?s\b", r"\bruntime\b", r"\bUnraid 7\.4\.1\b", r"\bafter the image\b",
               r"\bnot (listed )?in the public, parser-backed\b", r"\bValidate and Scan\b", r"\b(does|do) not show\b",
               r"\bunconfirmed\b"]
-    report.check("readme.postargs-caveat", any(all(re.search(p, line) for p in caveat) for line in lines),
-                 "the README does not keep the PostArgs caveat: proven at runtime and on Unraid 7.4.1, not shown by "
+    report.check("record.postargs-caveat", any(all(re.search(p, line) for p in caveat) for line in lines),
+                 f"{RECORD} does not keep the PostArgs caveat: proven at runtime and on Unraid 7.4.1, not shown by "
                  "the portal's Validate and Scan, its handling in the feed unconfirmed")
-    accepted = re.compile(r"\bPost ?Arg(ument)?s\b[^.]*\b(accepted|supported|allowed|approved|valid)\b", re.I)
-    claim = next((c for s in sentences(readme) for c in claimed(accepted, s)), None)
-    report.check("readme.postargs-caveat", not claim, f"the README claims the portal accepts PostArgs: {claim!r}")
-
-
-def check_readme_status(report, readme):
-    """Phase C's result and the portal review (2026-12-09) as the README states them, and none of the status they
-    superseded."""
-    lines = readme.splitlines()
-    for check, (label, requirements) in README_STATUS.items():
+    for check, (label, requirements) in list(RECORD_STATUS.items()) + list(RECORD_G11.items()):
         report.check(check, all(any(all(re.search(p, line) for p in patterns) for line in lines)
-                                for patterns in requirements), f"the README does not say {label}")
-    for check, (label, pattern) in README_STALE.items():
-        stale = [m.group(0) for s in sentences(readme) for m in pattern.finditer(s)]
-        report.check(check, not stale, f"the README still says {label}: {stale[:1]}")
-    for check, (label, pattern) in README_DENIALS.items():
-        wrong = [c for s in sentences(readme) for c in claimed(pattern, s)]
-        report.check(check, not wrong, f"the README claims {label}: {wrong[:1]}")
+                                for patterns in requirements), f"{RECORD} does not say {label}")
+
+
+def check_status_claims(report, name, text):
+    """In the README and the record: none of the status Phase C and the portal review superseded, no claim they
+    deny, and no claim that the portal accepts PostArgs."""
+    for check, (label, pattern) in RECORD_STALE.items():
+        stale = [m.group(0) for s in sentences(text) for m in pattern.finditer(s)]
+        report.check(check, not stale, f"{name} still says {label}: {stale[:1]}")
+    for check, (label, pattern) in RECORD_DENIALS.items():
+        wrong = [c for s in sentences(text) for c in claimed(pattern, s)]
+        report.check(check, not wrong, f"{name} claims {label}: {wrong[:1]}")
+    accepted = re.compile(r"\bPost ?Arg(ument)?s\b[^.]*\b(accepted|supported|allowed|approved|valid)\b", re.I)
+    claim = next((c for s in sentences(text) for c in claimed(accepted, s)), None)
+    report.check("record.postargs-caveat", not claim, f"{name} claims the portal accepts PostArgs: {claim!r}")
 
 
 def check_workflow(report, texts):
@@ -835,7 +1004,7 @@ def main():
         if not ok:
             print(f"FAIL {name}: {problem}")
     failed = sorted({name for name, _, _ in report.failures()})
-    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status): {len(names)} checks "
+    print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11): {len(names)} checks "
           f"({len(report.results)} assertions), "
           f"{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     return 1 if failed else 0
