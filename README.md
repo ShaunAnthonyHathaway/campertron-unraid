@@ -6,18 +6,13 @@ Campertron is not affiliated with or endorsed by Recreation.gov.
 
 ## Installation
 
-Campertron is not yet listed in Unraid's Community Applications, so you can't install it from the **Apps** tab yet. Until it is, install the template as a private template:
+Campertron is in Unraid's Community Applications: see [its catalog page](https://ca.unraid.net/apps/campertron-0z9097h0yswtsh).
 
-1. Open Unraid's terminal and download the template:
-
-   ```sh
-   curl -fsSL --create-dirs -o /boot/config/plugins/dockerMan/templates-user/campertron.xml https://raw.githubusercontent.com/ShaunAnthonyHathaway/campertron-unraid/main/templates/campertron.xml
-   ```
-
-2. On the **Docker** tab, choose **Add Container**, then choose **campertron** from the user templates under **Template**.
+1. In Unraid, open the **Apps** tab and search for Campertron.
+2. On Campertron's tile or information panel, choose **Install**.
 3. Check the settings (see [Default configuration](#default-configuration)), choose **Remove** beside **Beam receiving** if you don't want it, and choose **Apply**.
 
-You can also add the container yourself with the same settings, as Campertron's [Docker guide](https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md#unraid) describes.
+The **Apps** tab comes from the Community Applications plugin: if your server has no **Apps** tab, install the plugin first, as [Unraid's guide](https://docs.unraid.net/unraid-os/using-unraid-to/run-docker-containers/community-applications/) describes. You can also add the container yourself with the same settings, as Campertron's [Docker guide](https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md#unraid) describes.
 
 ## Default configuration
 
