@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Static validation of the Campertron Unraid Community Applications template repository: Phase A's checks, Phase
-B's findings, the Phase C and portal status, G11's optional Beam receiving port, Phase D's and Phase E's records and
-the submission's.
+B's findings, the Phase C and portal status, G11's optional Beam receiving port, Phase D's and Phase E's records, the
+submission's, and the listing's with the milestone's closeout.
 
 It checks the repository's files, the template's and the profile's fields and safety boundaries, the icons' identity,
 and the facts the documents state. The README is the users' guide: it must give the installation, the defaults, the
 first start, the Beam, network, backup and ownership guidance, and no internal validation detail. docs/maintainers.md is
 the maintainer record: Phase B's folder-ownership condition, the secrets' precedence, the PostArgs caveat, Phase C's
 result on the tested Unraid 7.4.1 server, the portal's Validate and Scan, the GitHub App the portal requires, G11, Phase
-D's operational validation and Phase E's lifecycle on that server, the submission, and what remains. The Overview must
-be the maintainer's approved concise catalog text, word for word, and the Beam port's description G11's approved text.
+D's operational validation and Phase E's lifecycle on that server, the submission, the listing, the Official Container
+designation request and the milestone's closeout; the README installs from the Apps tab and links the listing. The
+Overview must be the maintainer's approved concise catalog text, word for word, and the Beam port's description G11's
+approved text.
 The `-p` arguments are derived with Unraid's own rules (an empty field takes its Default; only a removed entry publishes
 nothing). It reads files only: standard library only, no network, no Docker, no Unraid and no Community Applications
 portal. Run from anywhere:
@@ -30,6 +32,8 @@ RAW = f"https://raw.githubusercontent.com/{REPO}/main/"
 CAMPERTRON = "https://github.com/ShaunAnthonyHathaway/Campertron"
 IMAGE = "ghcr.io/shaunanthonyhathaway/campertronconsole:latest"
 APPDATA = "/mnt/user/appdata/campertron/"
+# The public catalog's page (2026-12-13): its canonical address and the store path the portal's dashboard gives
+LISTING = "https://ca.unraid.net/apps/campertron-0z9097h0yswtsh"
 
 RECORD = "docs/maintainers.md"  # the maintainer record: the history and evidence the users' README leaves out
 EXPECTED_FILES = {
@@ -175,9 +179,11 @@ README_FACTS = {
     "the image": re.escape(IMAGE),
     "the project": re.escape(CAMPERTRON) + r"\b",
     "the support link": re.escape(CAMPERTRON + "/issues"),
-    "not listed": r"\bnot yet listed in Unraid's Community Applications\b",
-    "the private template's download": re.escape(USER_TEMPLATE) + r" " + re.escape(RAW + "templates/campertron.xml"),
-    "Add Container": r"\*\*Add Container\*\*",
+    # "not listed", the private template's download and Add Container until 2026-12-13: Campertron was then listed,
+    # so the README installs from the Apps tab (readme.installation) and gives no private template
+    # (readme.no-private-template)
+    "the listing": re.escape(f"]({LISTING})"),
+    "the Apps tab": r"\*\*Apps\*\* tab\b",
     "plain HTTP": r"\bplain HTTP\b",
     "the trusted network": r"\btrusted home network\b",
     "no forwarding of either port": r"\bNever forward port 8790 or 8791 from your router\b",
@@ -189,6 +195,9 @@ README_FACTS = {
 README_HEADINGS = ["# Campertron for Unraid", "## Installation", "## Default configuration", "## First start",
                    "## Important notes", "## Updates", "## Support", "## License"]  # in this order; ### may follow any
 README_LIMIT = 8000  # characters: the README stays a short guide, not an engineering record
+PRIVATE_TEMPLATE = re.compile(  # the installation before the listing: a downloaded private user template
+    r"templates-user|\bdockerMan\b|\b(curl|wget)\b|\bprivate (user )?template\b|\buser templates\b"
+    r"|" + re.escape(RAW + "templates/campertron.xml"), re.I)
 README_INTERNAL = re.compile(  # what belongs to the RECORD or nowhere, never to the users' guide
     r"\bPhases?\s+[A-G]\b|\bportal\b|\bValidate\b|\bScan\b|\bGitHub App\b|\b2FA\b|\btwo-factor\b|\bOpenID\b"
     r"|\bmoderat\w*|\bsubmi(t|ts|tted|tting|ssion|ssions)\b|\bapprov\w*|\bG1\d\b|\bD1\d\d\b|\bUCA-D\d|§"
@@ -196,6 +205,13 @@ README_INTERNAL = re.compile(  # what belongs to the RECORD or nowhere, never to
     r"|\bparser\b|\bPostArgs\b|\bExtraParams\b|\bsmtpPasswordFile\b|\btokenFile\b|\bCAMPERTRON_\w+|\bshadow\w*"
     r"|\bprecedence\b|\b\d+ checks\b|\bnegative controls?\b|\bevidence\b|\btested\b|\bverified\b", re.I)
 README_SECTIONS = {  # (heading, label, patterns): each pattern must match in that section
+    # the listing (2026-12-13): Unraid's documentation installs from the Apps tab with Install; the form applies with
+    # Apply
+    "readme.installation": ("## Installation", "the catalog page, the Apps tab, a search for Campertron, Install, "
+                            "Remove beside Beam receiving and Apply", [
+        re.escape(f"]({LISTING})"), r"\bopen the \*\*Apps\*\* tab\b", r"\bsearch for Campertron\b",
+        r"\btile or information panel\b[^\n]*\*\*Install\*\*",
+        r"\*\*Remove\*\* beside \*\*Beam receiving\*\*[^\n]*\*\*Apply\*\*"]),
     "readme.default-configuration": ("## Default configuration", "the defaults, the Web UI port required and the Beam "
                                      "receiving port optional", [
         r"(?m)^\| Image \| `" + re.escape(IMAGE) + r"` \|",
@@ -258,12 +274,18 @@ RECORD_SECRETS = {  # Phase B's secret precedence, as the RECORD states it
 CHOWN = "chown -R 99:100 " + APPDATA.rstrip("/")  # the one ownership correction the README may give
 NEGATION = re.compile(r"\b(not|no|never|without|pending|until|unless|yet|only|cannot|before)\b|n't\b", re.I)
 CLAIMS = {
-    # "a listing, submission or approval" until 2026-12-12: the repository was then submitted once and auto-approved,
-    # so only a listing, which waits for a catalog build, stays forbidden (record.submission-status records the rest)
-    "a listing": re.compile(
-        r"\b(is|are|now|been|was|were|got)\s+(listed|accepted)\b"
-        r"|\b(listed|available) (in|on|from) Community Applications\b|\binstall (it )?from (the )?Apps\b"
-        r"|\b(install|find|search for)\b[^.]*\b(in|from|on) (the )?\**Apps\**( tab)?\b", re.I),
+    # "a listing, submission or approval" until 2026-12-12, then "a listing" until 2026-12-13, when the catalog listed
+    # Campertron (record.listing-published records it). What stays unproven: the Official Container designation, which
+    # issue #210 only requested, and an installation from the listing, which nobody has made here
+    "the Official Container designation granted": re.compile(
+        r"\b(is|are|now|been|was|were|got)\s+(marked |flagged |designated )?(as )?official\b"
+        r"|\bOfficial( Container)? (badge|designation|flag|ribbon)\b[^.]*\b(granted|given|awarded|applied|received"
+        r"|added|approved|shown)\b"
+        r"|\b(granted|awarded|received|given|got|earned)\b[^.]*"
+        r"\bOfficial( Container)? (badge|designation|flag|ribbon)\b", re.I),
+    "an installation from the listing": re.compile(
+        r"\b(installed|reinstalled)\b[^.]*\bfrom (the |its )?(public )?(Community Applications )?(listing|catalog)\b"
+        r"|\b(maintainer|they) (has|have) (now )?installed\b", re.I),
     # "Unraid, portal, Validate, Scan or FUSE success" is superseded: Phase C and the portal's Validate and Scan passed.
     # What stays forbidden is judged by docs.no-later-phase-claim, docs.no-fuse-claim, docs.no-untested-claims,
     # docs.no-portal-postargs-claim and the first claim here.
@@ -324,11 +346,14 @@ LATER_CLAIMS = {  # each its own named check
         r"|kept)\b[^.]*\bPost ?Arg(ument)?s\b"
         r"|\bPost ?Arg(ument)?s\b[^.]*\b(shown|displayed|listed|reported|proven|confirmed|verified|accepted|preserved)"
         r"\b[^.]*\bby (the )?(portal|Validate|Scan|review)\b", re.I)),
-    "docs.no-app-overreach": ("the GitHub App on every repository, with other permissions, or opening an issue",
-                              sentence_re(
+    # "opening an issue" until 2026-12-13: the app then opened one, #11, its submission-status issue (record.app-issue),
+    # so only more than one stays forbidden
+    "docs.no-app-overreach": ("the GitHub App on every repository, with other permissions, or opening more than one "
+                              "issue", sentence_re(
         r"\b(installed|access|available)\b[^.]*\b(for|to|on) (all|every|any)( of (the|my|your|its))? repositor(y|ies)\b"
         r"|\bAll repositories\b|\bContents: (write|read and write|admin)\b|\bIssues: (read|admin|none)\b(?! and write)"
-        r"|\b(app|It)\b[^.]*\b(created|opened|filed|posted)\b[^.]*\b(an|one|a|two|\d+|some|several) issues?\b")),
+        r"|\b(app|It)\b[^.]*\b(created|opened|filed|posted)\b[^.]*\b(two|three|several|some|many|multiple|other"
+        r"|[2-9]|\d{2,}) issues\b")),
 }
 # Phase C, scoped to the tested server: what it did not run must not be claimed in a sentence about Phase C. Since
 # Phase D (2026-12-12) ran the setup, sign-in, a search, Monitoring, Export and Import there, and Phase E (2026-12-12)
@@ -394,12 +419,12 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
                                 r"\bMonitoring\b", r"\brefresh\b", r"\bExport\b", r"\bImport\b", r"\bimage update\b",
                                 r"\breinstallation\b", r"\bsaved-template test\b"]]),
     "record.github-app": ("the GitHub App: Unraid Community Apps by the organization unraid, only for this repository, "
-                          "Contents: read and Issues: write, no issue so far, kept installed, a wider permission "
-                          "approved first",
+                          "Contents: read and Issues: write, one submission-status issue, kept installed, a wider "
+                          "permission approved first",
                           [[r"\bUnraid Community Apps\b", r"\borganization `unraid`", rf"\bonly for `{REPO}`",
                             r"\bContents: read\b", r"\bIssues: write\b",
-                            r"\b(created|opened|filed) no issues?\b"
-                            r"|\b(has not|hasn't|did not) (created?|opened?|filed?) (an|any) issues?\b",
+                            # "no issue so far" until 2026-12-13, when it opened #11 (record.app-issue)
+                            r"\bopened one issue, #11, the submission-status issue it updates in place\b",
                             r"\bstays installed\b",
                             r"\b[Rr]emoving it\b", r"\bwider permission\b[^.]*\bapproval\b"]]),
     "record.github-app-undisclosed": ("that neither the public help nor the audit disclosed the app requirement",
@@ -408,15 +433,23 @@ RECORD_STATUS = {  # Phase C and the portal review (2026-12-09): each requiremen
                                    "given",
                                    [[r"\b2FA acknowledgement\b", r"\bstep 4 of 5\b", r"\bsubmission was made\b",
                                      r"\b(none has been|not (yet )?been) given\b"]]),
-    # the submission (2026-12-12): once, auto-approved, not yet listed
+    # the submission (2026-12-12): once, auto-approved; listed with the next catalog build (2026-12-13)
     "record.submission-status": ("the submission once, after Validate and Scan at the final revision, submission 1133 "
-                                 "auto-approved, and Campertron not listed until the next catalog build",
+                                 "auto-approved, and Campertron listed with the next catalog build",
                                  [[r"^- \*\*Submission\*\*, once, of this repository\b", r"\bmade on 2026-12-12\b",
                                    r"\bfinal revision\b", r"\bsubmission 1133\b", r"\bauto-approved\b",
-                                   r"\bnext Community Applications build\b", r"\bnot listed\b"]]),
+                                   r"\bappeared in the catalog with the next Community Applications build\b"]]),
+    # the listing and the request (2026-12-13): published; the Official Container designation requested, pending
+    "record.status-listing": ("the listing published at the build of 2026-12-13 at its URL, from the repository named "
+                              "Campertron, equal to this repository; the designation requested in #210 and pending",
+                              [[r"^- \*\*Listing\*\*: published\b", r"\b00:13:46 UTC\b", re.escape(f"<{LISTING}>"),
+                                r"\brepository named `Campertron`",
+                                r"\bequals this repository's template and profile\b"],
+                               [r"^- \*\*Official Container designation\*\*: requested once, on 2026-12-13\b",
+                                r"#210\b", r"\bpending: not granted, optional, and no part of the milestone\b"]]),
 }
 RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run, the G11 installation on Unraid,
-    # Phase D, Phase E and the submission: none may come back, in the README or the RECORD
+    # Phase D, Phase E, the submission and the listing: none may come back, in the README or the RECORD
     "record.no-phase-c-pending": ("Phase C pending", sentence_re(
         r"\bPhase C\b[^.]*\b(pending|not yet|later|to come|still to)\b|\(Phase C( and later)?\)")),
     "record.no-unraid-untested": ("Unraid testing pending or never done", sentence_re(
@@ -455,6 +488,12 @@ RECORD_STALE = {  # the status before Phase C, the portal review, its G11 re-run
     "record.no-g11-unraid-pending": ("the G11 template still to be installed on Unraid", sentence_re(
         r"\bG11 template\b[^.]*\b(is|are) (still |yet )?to be installed\b|\b(still|yet) to be installed on (an )?Unraid\b"
         r"|\bG11 template installed as a private template on Unraid\b|\bG11 template\b[^.]*\bnot (yet )?(been )?installed\b")),
+    # the listing (2026-12-13): published, and the README installs from the Apps tab
+    "record.no-listing-pending": ("Campertron not yet listed, or the README still on the private template", sentence_re(
+        r"\bCampertron is (still )?not (yet )?listed\b|\bnot listed in the catalog yet\b"
+        r"|\bnot yet listed in Unraid's Community Applications\b|\bcan't install it from the \*\*Apps\*\* tab yet\b"
+        r"|\buntil then Campertron is not listed\b|\bis submitted and auto-approved but not yet listed\b"
+        r"|\bstill describes the private template\b|\bUntil it is, install the template as a private template\b")),
 }
 RECORD_DENIALS = {  # judged like LATER_CLAIMS, on the README's and the RECORD's sentences
     "record.github-app-undisclosed": ("that public help or the audit disclosed the app requirement", sentence_re(
@@ -466,9 +505,10 @@ RECORD_DENIALS = {  # judged like LATER_CLAIMS, on the README's and the RECORD's
         r"|completed|submitted|sent|accepted|provided)\b", re.I)),
 }
 RECORD_FACTS = {  # moved from the README with G11, unchanged
-    # "not submitted" until 2026-12-12: submitted once and auto-approved, but not yet listed
+    # "not submitted" until 2026-12-12: submitted once and auto-approved; "not listed" until 2026-12-13
     "the submission": r"\bsubmitted to Community Applications once, on 2026-12-12, and auto-approved\b",
-    "not listed": r"\bnot listed\b",
+    "the listing": r"\blisted in the public catalog since the catalog build of 2026-12-13\b",
+    "the milestone complete": r"\bCommunity Applications milestone is complete in this repository\b",
     "Phase B's local runtime testing": r"\bPhase B\b[^\n]*\blocal Docker host\b[^\n]*\bnot on Unraid\b",
     # Phase C and the portal review superseded "Unraid testing pending" and "Validate and Scan not run": RECORD_STATUS.
     # Phase D ran the database and the Monitoring lock on the FUSE path, not a refresh (docs.no-fuse-claim still
@@ -642,17 +682,8 @@ RECORD_PHASE_E = {  # Phase E on Unraid 7.4.1 (2026-12-12): each requirement's p
                               [[r"^- \*\*Limits\.\*\*", r"\bnot an upgrade between versions\b",
                                 r"\bNo campground-data refresh ran in Phase D or E\b", r"\bone server\b",
                                 r"\btheir own report\b"]]),
-    # what remains after the submission (record.gates-pending until Phase E, record.gates-remaining until the
-    # submission): the listing checked without resubmitting, Campertron's own records, and nothing more unapproved
-    "record.gates-after-submission": ("that the listing, checked without resubmitting, Campertron's own records, and "
-                                      "only separately approved posts or submissions remain",
-                                      [[r"\bBoth steps that remained after it are done\b",
-                                        r"\bsubmitted once and auto-approved\b"],
-                                       [r"^1\. The listing\b", r"\bwithout resubmitting\b",
-                                        r"\bnext Community Applications build\b", r"\bApps tab in its own change\b"],
-                                       [r"^2\. Campertron's own records\b", r"\bnever written from here\b"],
-                                       [r"^3\. A forum topic\b", r"\bresubmission\b", r"\bsecond submission\b",
-                                        r"\bonly with its own approval\b"]]),
+    # what remains moved to RECORD_CLOSEOUT (record.gates-pending until Phase E, record.gates-remaining until the
+    # submission, record.gates-after-submission until the listing)
 }
 RECORD_SUBMISSION = {  # the submission (2026-12-12): each requirement's patterns all on one RECORD line
     "record.submission-approval": ("the submission's approval: one final Validate and Scan, the listing review, one "
@@ -685,11 +716,76 @@ RECORD_SUBMISSION = {  # the submission (2026-12-12): each requirement's pattern
     "record.submission-after": ("exactly one entry in My submissions, no app visible yet, no issue",
                                 [[r"^- \*\*Afterwards\.\*\*", r"\bexactly one entry\b",
                                   r"\bno app visible in Community Applications yet\b", r"\bno issue\b"]]),
-    "record.submission-limits": ("not yet listed, the catalog build not awaited, moderation unknown, the feed's "
-                                 "handling unconfirmed, nothing resubmitted",
-                                 [[r"^- \*\*Status and limits\.\*\*", r"\bnot yet listed\b",
-                                   r"\bdid not wait for\b", r"\bnot known\b", r"\bunconfirmed\b",
-                                   r"\bNothing was resubmitted\b"]]),
+    # as it stood at the submission, with what the listing later settled
+    "record.submission-limits": ("at the submission: not yet listed, the catalog build not awaited, moderation "
+                                 "unknown, the feed's handling unconfirmed until the listing, nothing resubmitted",
+                                 [[r"^- \*\*Status and limits, at the submission\.\*\*", r"\bnot yet listed\b",
+                                   r"\bdid not wait for\b", r"\bnot known\b",
+                                   r"\bunconfirmed until the listing existed\b",
+                                   r"\bcarries them as the template has them\b", r"\bNothing was resubmitted\b"]]),
+}
+RECORD_CLOSEOUT = {  # the listing, the request and the closeout (2026-12-13): each requirement's patterns on one line
+    "record.display-name": ("the repository name changed to Campertron by Edit details, the submission unchanged",
+                            [[r"^- \*\*Display name \(2026-12-12\)\.\*\*", r"\bseparate approval\b",
+                              r"\bEdit details\b", r"\bto `Campertron`", r"\brepository URL unchanged\b",
+                              r"\bRepository details saved\b", r"\bsubmission 1133 still `auto_approved`",
+                              r"\bstill one entry\b",
+                              r"\bNothing was submitted again\b"]]),
+    "record.listing-published": ("the listing published by the build of 2026-12-13 at its URL, its page and Install",
+                                 [[r"^- \*\*Publication \(2026-12-13\)\.\*\*", r"\b00:13:46 UTC\b",
+                                   re.escape(f"<{LISTING}>"), r"\bCampertron for Unraid\b", r"\banswers signed out\b",
+                                   r"\bDocker app from Campertron\b", r"\bTools > Utilities\b",
+                                   r"\bInstall button\b"]]),
+    "record.listing-fields": ("the listing's fields equal to the template and the profile, the icons byte-identical, "
+                              "and the Post Arguments in the feed but on no panel of the page",
+                              [[r"^- \*\*The listing's fields\.\*\*", re.escape(f"`{IMAGE}`"),
+                                r"`--user 99:100` as `ExtraParams`", r"`--web` as `PostArgs`",
+                                r"\bfour Config entries, in order with every attribute, description and value\b",
+                                r"`Tools-Utilities`", r"`ca_profile\.xml`'s profile text\b", r"\bbyte-identical\b",
+                                r"\bno panel shows the Post Arguments\b"]]),
+    "record.listing-dashboard": ("the dashboard, read only: submission 1133 auto_approved, one app visible, no notice",
+                                 [[r"^- \*\*The dashboard\.\*\*", r"\bRead-only\b",
+                                   r"\bsubmission 1133 `auto_approved`",
+                                   r"\bone app, visible in Community Applications\b", r"\bno notice\b"]]),
+    "record.app-issue": ("the GitHub App's submission-status issue #11, its stale count, left alone",
+                         [[r"^- \*\*The GitHub App's issue\.\*\*", r"\bissue #11\b", r"\bupdates in place\b",
+                           r"\b0 apps visible\b", r"\bno action required\b", r"\b00:15:39 UTC\b",
+                           r"\bleft open and unanswered\b"]]),
+    "record.listing-installation": ("how the Apps tab installs a listing, and no installation from it made or observed",
+                                    [[r"^- \*\*Installation from the listing\.\*\*", r"`makeXML`",
+                                      r"\bNo installation from the listing has been made or observed\b",
+                                      r"\bintends to install Campertron themselves\b"]]),
+    "record.readme-moved": ("the README moved to the Apps tab, the private template's download dropped",
+                            [[r"^- \*\*The README \(2026-12-13\)\.\*\*", r"\bApps tab\b",
+                              r"\bprivate template's download was dropped\b"]]),
+    "record.official-request": ("the one approved request, #210, pending and optional, nothing changed for it, no "
+                                "follow-up without approval",
+                                [[r"^- \*\*Official Container designation request \(2026-12-13\)\.\*\*",
+                                  r"\bseparate approval\b", r"`unraid/community\.applications` #210\b",
+                                  r"\bnot through any template field\b", r"\bopen with no reply\b",
+                                  r"\bpending, not granted\b", r"\boptional and blocks nothing\b",
+                                  r"\bneeds new approval\b"]]),
+    "record.milestone-complete": ("the milestone complete, with what was completed and no moderation question open",
+                                  [[r"^\*\*Assessment \(2026-12-13\)\.\*\*",
+                                    r"\bmilestone is complete in this repository\b"],
+                                   [r"^- \*\*Completed\.\*\*", r"\(Phase A\)", r"\(Phase B\)", r"\(Phase C and G11\)",
+                                    r"\(Phase D\)", r"\(Phase E\)", r"\btheir report\b", r"\bsubmission, 1133\b",
+                                    r"\bauto-approval\b", r"`Campertron`", r"\bpublic listing\b"],
+                                   [r"^- \*\*No moderation question open\.\*\*"]]),
+    "record.closeout-remaining": ("what remains: #210, the maintainer's own installation, Campertron's records, and "
+                                  "posts or submissions only with approval",
+                                  [[r"^1\. The Official Container designation request, #210\b", r"\bpending\b",
+                                    r"\bread-only\b"],
+                                   [r"^2\. The maintainer's own installation from the listing\b", r"\bnot claimed\b"],
+                                   [r"^3\. Campertron's own records\b", r"\bnever written from here\b",
+                                    r"\bDocker guide\b"],
+                                   [r"^4\. A forum topic\b", r"\bresubmission\b", r"\bsecond submission\b",
+                                    r"\bonly with its own approval\b"]]),
+    "record.gates-closed": ("that both steps after Phase E are done, the listing appeared, and the closeout keeps the "
+                            "rest",
+                            [[r"\bBoth steps that remained after it are done\b",
+                              r"\bsubmitted once and auto-approved\b",
+                              r"\bThe listing then appeared in the catalog\b", r"\]\(#milestone-closeout\)"]]),
 }
 EMPTY_SHADOW = re.compile(  # the wrong precedence: an empty variable over a configured file
     r"\bempty\b[^.]*?\b(shadow|override|take precedence over|win over)s?\b", re.I)
@@ -1092,8 +1188,14 @@ def png_rgba(data):
 
 def check_documents(report, texts):
     readme, record = texts.get("README.md", ""), texts.get(RECORD, "")
-    report.check("readme.official", not re.search(r"\bofficial\b", readme + record, re.I),
-                 "the README or the record calls this repository official")
+    report.check("readme.official", not re.search(r"\bofficial\b", readme, re.I),
+                 "the README calls Campertron or this repository official")
+    # 2026-12-13: the record names the Official Container designation request (#210), and nothing else as official;
+    # docs.claims refuses a claim that the designation was granted
+    hit = re.search(r"\bofficial\b", re.sub(r"\bOfficial Container designation\b", "", record), re.I)
+    report.check("record.official", not hit,
+                 f"{RECORD} calls something official other than in naming the Official Container designation request: "
+                 f"{record[max(0, hit.start() - 40):hit.end() + 40]!r}" if hit else "")
     documents = ("README.md", RECORD, "CLAUDE.md", "ca_profile.xml", "templates/campertron.xml")
     for name in documents:
         for sentence in sentences(texts.get(name, "")):
@@ -1128,6 +1230,10 @@ def check_documents(report, texts):
     check_record(report, record)
     for name, text in (("README.md", readme), (RECORD, record)):
         check_status_claims(report, name, text)
+    # 2026-12-13: CLAUDE.md, too, must not say that the listing is still to come
+    label, pattern = RECORD_STALE["record.no-listing-pending"]
+    stale = [m.group(0) for s in sentences(texts.get("CLAUDE.md", "")) for m in pattern.finditer(s)]
+    report.check("record.no-listing-pending", not stale, f"CLAUDE.md still says {label}: {stale[:1]}")
     report.check("license.text", texts.get("LICENSE") == LICENSE_TEXT,
                  "LICENSE is not the complete MIT license for 2026 Shaun Hathaway")
 
@@ -1153,6 +1259,10 @@ def check_readme(report, readme):
     hits = sorted({m.group(0) for m in README_INTERNAL.finditer(readme)})
     report.check("readme.no-internal-detail", not hits,
                  f"the README gives internal validation or maintenance detail, which belongs to {RECORD}: {hits}")
+    # the listing (2026-12-13): installation is from the Apps tab, never a downloaded private template
+    hits = sorted({m.group(0) for m in PRIVATE_TEMPLATE.finditer(readme)})
+    report.check("readme.no-private-template", not hits,
+                 f"the README still gives the private template's installation: {hits}")
     for check, (heading, label, patterns) in README_SECTIONS.items():
         body = section(readme, heading)
         missing = [p for p in patterns if not re.search(p, body)]
@@ -1190,28 +1300,32 @@ def check_readme(report, readme):
 def check_record(report, record):
     """The maintainer record: what the README used to hold (Phase B's secret precedence and the PostArgs caveat, Phase
     C's result and the portal review, 2026-12-09), G11's record, Phase D's, Phase E's and the submission's
-    (2026-12-12)."""
+    (2026-12-12), and the listing's, the request's and the closeout's (2026-12-13)."""
     lines = record.splitlines()
     missing = [label for label, pattern in RECORD_FACTS.items() if not re.search(pattern, record)]
     report.check("record.facts", not missing, f"{RECORD} does not say: {', '.join(missing)}")
     missing = [label for label, pattern in RECORD_SECRETS.items() if not re.search(pattern, record)]
     report.check("record.secret-precedence", not missing, f"{RECORD} does not say: {', '.join(missing)}")
+    # "its handling in the feed unconfirmed" until 2026-12-13: the listing's feed carries it as the template has it,
+    # while an installation from the listing stays unobserved
     caveat = [r"\bPost ?Arg(ument)?s\b", r"\bruntime\b", r"\bUnraid 7\.4\.1\b", r"\bafter the image\b",
               r"\bnot (listed )?in the public, parser-backed\b", r"\bValidate and Scan\b", r"\b(does|do) not show\b",
-              r"\bunconfirmed\b"]
+              r"\bfeed carries `--web` as `PostArgs`", r"\bcatalog's own page does not show the Post Arguments\b",
+              r"\binstallation from the listing is not yet observed\b"]
     report.check("record.postargs-caveat", any(all(re.search(p, line) for p in caveat) for line in lines),
                  f"{RECORD} does not keep the PostArgs caveat: proven at runtime and on Unraid 7.4.1, not shown by "
-                 "the portal's Validate and Scan, its handling in the feed unconfirmed")
+                 "the portal's Validate and Scan or the catalog's page, carried by the feed, and an installation from "
+                 "the listing not yet observed")
     for check, (label, requirements) in (list(RECORD_STATUS.items()) + list(RECORD_G11.items())
                                          + list(RECORD_PHASE_D.items()) + list(RECORD_PHASE_E.items())
-                                         + list(RECORD_SUBMISSION.items())):
+                                         + list(RECORD_SUBMISSION.items()) + list(RECORD_CLOSEOUT.items())):
         report.check(check, all(any(all(re.search(p, line) for p in patterns) for line in lines)
                                 for patterns in requirements), f"{RECORD} does not say {label}")
 
 
 def check_status_claims(report, name, text):
-    """In the README and the record: none of the status Phase C, the portal review, G11, Phases D and E and the
-    submission superseded, no claim they deny, and no claim that the portal accepts PostArgs."""
+    """In the README and the record: none of the status Phase C, the portal review, G11, Phases D and E, the
+    submission and the listing superseded, no claim they deny, and no claim that the portal accepts PostArgs."""
     for check, (label, pattern) in RECORD_STALE.items():
         stale = [m.group(0) for s in sentences(text) for m in pattern.finditer(s)]
         report.check(check, not stale, f"{name} still says {label}: {stale[:1]}")
@@ -1259,7 +1373,7 @@ def main():
             print(f"FAIL {name}: {problem}")
     failed = sorted({name for name, _, _ in report.failures()})
     print(f"Static validation (Phase A, Phase B's findings, the Phase C and portal status, G11, Phases D and E, the "
-          f"submission): "
+          f"submission, the listing and the closeout): "
           f"{len(names)} "
           f"checks ({len(report.results)} assertions), "
           f"{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
